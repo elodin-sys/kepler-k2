@@ -133,7 +133,7 @@ def main():
         world,
         start_speed * p.RPM,
         sun,
-        roll=start_roll,
+        error=(start_roll, 0.0, 0.0),
         extra=[Readout(jnp.float64(start_roll), jnp.array(start_speed))],
     )
     world.spawn(

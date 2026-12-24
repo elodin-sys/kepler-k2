@@ -23,6 +23,9 @@ files, byte ranges and hashes.
 | Wheel torque limit 0.2 N m | Larson et al. 2014, AIAA 2014-1882, p. 6 |
 | Momentum bias along Z | NESC-RP-13-00856, p. 50 |
 | Rotor inertia | Ithaco Type B table (1996) in NASA 19980004694, table 6.20 |
+| Guide star positions and brightness | Primer table, directions computed from the catalogue |
+| 1.92 arcsec per guide pixel, 35 pixel aperture | Kepler Instrument Handbook KSCI-19033, FGSM KSCI-19112-002 |
+| 1 N thrusters, 20 to 100 ms on time | K2 Handbook 2.1.2 and the primer |
 | Exposure timing | FGSFRPER and NUMFGSFP in the raw headers, 0.5189 s readout from the primer |
 | Sun distance and direction | JPL Horizons, target -227, centre 500@10, JD TDB 2457160.5 and 2458270.5 |
 
@@ -34,6 +37,15 @@ From the first two days of the campaign 5 window (`evidence/fit_roll.py`):
 - roll torque, -5.6e-8 N m, held constant
 - Z torque from sunlight, -5.7e-5 N m
 
+From other parts of campaign 5:
+
+- roll thruster torque, 0.05 N m. The primer's 1.9 N m would move this model 280
+  to 430 arcsec in its shortest pulse, flight corrections are 20 to 35
+- wheel momentum before and after a refill, 15.6 and 25.1 N m s
+- guide star noise, from the change between frames in the one hour burst
+- motor noise, set to match the Z wobble. Roll and Y come out steadier than
+  flight, about 0.1 against 0.3 and 0.04 against 0.06 arcsec
+
 The tilt depends on the assumed inertia and rotor inertia. Only their
 combination is measured.
 
@@ -43,3 +55,12 @@ combination is measured.
 - Rotor inertia of a standard Type B wheel. Kepler's were modified.
 - Z part of the wheel axes, sqrt(2/3), from the primer.
 - Damping ratio 0.7 of the pointing loop.
+- Star tracker noise 3 arcsec and alignment error about 14 arcsec. Larson et al.
+  describe the alignment problem but give no size.
+- No gyro in the flight program, since no noise figures were found.
+- Thruster leak of the momentum pair into roll, valve delay, off time and
+  specific impulse 215 s, from the primer.
+- Roll torque swings by 30 percent over two days, about the spread seen between
+  quiet stretches.
+- All limits and waiting times in `flight/`. Kepler's were not published.
+- Every fault in `main.py`.

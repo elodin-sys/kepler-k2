@@ -93,3 +93,29 @@ def test_roll_settles_at_the_predicted_rate():
     assert roll[-1] == pytest.approx(step, rel=0.03)
     t63 = np.argmax(roll > step * (1 - np.exp(-1))) * 0.02
     assert t63 == pytest.approx(p.JX / (p.TILT * hz), rel=0.05)
+
+
+@pytest.mark.parametrize("ticks", [2, 13, 104])
+def test_valves_deliver_the_whole_pulse(ticks):
+    """Same impulse and fuel however the guide frame is cut up."""
+    dt = p.GUIDE_PERIOD / ticks
+
+    @el.system
+    def ask(tick: el.Query[el.SimulationTick], q: el.Query[plant.JetCmd]) -> el.Query[plant.JetCmd]:
+        on = jnp.where(tick[0] <= ticks, 100.0, 5.0)  # 5 ms is too short to open
+        return q.map(plant.JetCmd, lambda _: jnp.array([on, 0.0, 0.0, 0.0]))
+
+    @el.dataclass
+    class Tank(el.Archetype):
+        jet_cmd: plant.JetCmd
+        fuel_used: plant.FuelUsed
+
+    world = el.World()
+    plant.spawn(world, np.zeros(2), np.zeros(3), extra=[Tank(jnp.zeros(4), jnp.zeros(()))])
+    system = ask | plant.valves(dt, ticks, np.ones(4)) | plant.dynamics(dt) | plant.measure
+    sim = world.build(system, simulation_rate=1 / dt)
+    sim.run(3 * ticks, show_progress=False)
+    df = sim.history(["kepler.world_vel", "kepler.fuel_used"])
+    impulse = column(df, "world_vel")[-1, 0] * p.JX
+    assert impulse == pytest.approx(p.ROLL_JET * 0.1, rel=1e-6)
+    assert column(df, "fuel_used")[-1] == pytest.approx(100 * p.JET_GRAMS_PER_MS, rel=1e-9)

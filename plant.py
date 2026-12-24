@@ -10,6 +10,7 @@ from typing import Annotated
 import elodin as el
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 import params as p
 
@@ -29,6 +30,9 @@ JetTorque = component("jet_torque", (3,), "x,y,z")  # body frame, N m
 SunTorque = component("sun_torque", (3,), "x,y,z")  # body frame, N m
 PointingError = component("pointing_error", (3,), "x,y,z")  # arcsec
 BodyRate = component("body_rate", (3,), "x,y,z")  # rad/s
+# On time asked for in the next guide frame, ms: roll +/-, momentum +/-
+JetCmd = component("jet_cmd", (4,), "roll_pos,roll_neg,spin_pos,spin_neg", external_control="true")
+FuelUsed = component("fuel_used", ())  # g
 
 AXES = jnp.array(p.wheel_axes())
 
@@ -62,7 +66,32 @@ def spin_wheels(dt):
     return step
 
 
-def body_torque(dt):
+def valves(dt, ticks_per_frame, strength):
+    """Turn on times into torque. A pulse longer or shorter than whole ticks
+    keeps its impulse: the tick at each end gets the matching fraction."""
+    torque = jnp.array(p.JETS * np.asarray(strength)[:, None])
+    delay = p.VALVE_DELAY_MS / 1000
+
+    @el.system
+    def fire(
+        tick: el.Query[el.SimulationTick], q: el.Query[JetCmd, FuelUsed]
+    ) -> el.Query[JetTorque, FuelUsed]:
+        start = ((tick[0] - 1) % ticks_per_frame) * dt  # ticks count from 1
+
+        def one(cmd, fuel):
+            on = jnp.where(cmd >= p.JET_MIN_MS, jnp.minimum(cmd, p.JET_MAX_MS), 0.0) / 1000
+            open_for = jnp.clip(
+                jnp.minimum(start + dt, delay + on) - jnp.maximum(start, delay), 0.0, dt
+            )
+            used = 1000 * open_for.sum() * p.JET_GRAMS_PER_MS
+            return (open_for / dt) @ torque, fuel + used
+
+        return q.map((JetTorque, FuelUsed), one)
+
+    return fire
+
+
+def body_torque(dt, axes=AXES):
     @el.map
     def effector(
         force: el.Force,
@@ -75,27 +104,35 @@ def body_torque(dt):
     ) -> el.Force:
         rate = pos.angular().inverse() @ vel.angular()
         # speed is already stepped, so go back half a tick to the midpoint
-        stored = AXES @ (p.ROTOR_INERTIA * speed - 0.5 * dt * motor)
-        torque = jets + sun - AXES @ motor - jnp.cross(rate, stored)
+        stored = axes @ (p.ROTOR_INERTIA * speed - 0.5 * dt * motor)
+        torque = jets + sun - axes @ motor - jnp.cross(rate, stored)
         return force + el.SpatialForce(torque=pos.angular() @ torque)
 
     return effector
 
 
-def dynamics(dt):
-    return spin_wheels(dt) | el.six_dof(sys=body_torque(dt), integrator=el.Integrator.Rk4)
+def dynamics(dt, axes=AXES):
+    return spin_wheels(dt) | el.six_dof(sys=body_torque(dt, axes), integrator=el.Integrator.Rk4)
 
 
-def spawn(world, wheel_speed, sun_torque, roll=0.0, rate=(0.0, 0.0, 0.0), extra=()):
-    """roll in arcsec, rate in rad/s, wheel_speed in rad/s."""
-    half = 0.5 * roll / p.ARCSEC
-    attitude = el.Quaternion(jnp.array([jnp.sin(half), 0.0, 0.0, jnp.cos(half)]))
+def spawn(
+    world,
+    wheel_speed,
+    sun_torque,
+    error=(0.0, 0.0, 0.0),
+    rate=(0.0, 0.0, 0.0),
+    inertia=p.INERTIA,
+    extra=(),
+):
+    """error in arcsec, rate in rad/s, wheel_speed in rad/s."""
+    half = 0.5 * np.asarray(error) / p.ARCSEC
+    attitude = el.Quaternion(jnp.array([*half, np.sqrt(1 - half @ half)]))
     return world.spawn(
         [
             el.Body(
                 world_pos=el.SpatialTransform(angular=attitude),
                 world_vel=el.SpatialMotion(angular=jnp.array(rate)),
-                inertia=el.SpatialInertia(p.MASS, jnp.array(p.INERTIA)),
+                inertia=el.SpatialInertia(p.MASS, jnp.array(inertia)),
             ),
             Spacecraft(jnp.asarray(wheel_speed), jnp.asarray(sun_torque)),
             *extra,

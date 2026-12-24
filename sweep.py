@@ -1,6 +1,6 @@
 """Fly many runs side by side on Modal. This costs money.
 
-    python sweep.py pilot|main|sweep results.json
+    python sweep.py pilot|main|sweep|final results.json
 
 Elodin DB needs io_uring, which Modal's normal containers do not have, so each
 run gets a VM sandbox. The simulator and the flight program take turns, so one
@@ -59,9 +59,9 @@ image = (
 )
 for name in CODE:
     image = image.add_local_file(HERE / f"{name}.py", f"/k2/{name}.py")
-image = image.add_local_file(HERE / "stars.json", "/k2/stars.json").add_local_dir(
-    HERE / "flight", "/k2/flight", ignore=["**/._*", "**/__pycache__"]
-)
+image = image.add_local_file(HERE / "stars.json", "/k2/stars.json")
+for name in ("flight", "evidence"):  # code only, main.py runs without the flight data
+    image = image.add_local_dir(HERE / name, f"/k2/{name}", ignore=["**/._*", "**/__pycache__"])
 
 FLY = """
 cd /k2
@@ -78,6 +78,20 @@ POLICIES = ("predictive", "fixed")
 JOBS = {  # seconds before Modal stops a run, then the settings of each run
     "pilot": (600, [{"K2_HOURS": "0.5"}]),
     "main": (2400, [*({"K2_POLICY": x} for x in POLICIES), {"K2_TICKS": "2"}]),
+    "final": (  # FINAL_TEST.md
+        2200,
+        [
+            {
+                "K2_CAMPAIGN": str(c),
+                "K2_HOURS": hours,
+                "K2_SEED": seed,
+                "K2_POLICY": x,
+                "K2_TICKS": "2",
+            }
+            for c, hours, seed in ((18, "96", "18"), (5, "48", "1"))
+            for x in POLICIES
+        ],
+    ),
     "sweep": (
         1500,
         [

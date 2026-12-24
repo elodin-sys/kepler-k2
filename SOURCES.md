@@ -10,7 +10,8 @@ files, byte ranges and hashes.
 - Pointing errors and wheel speeds: K2 ancillary engineering data, described in
   KSCI-19150-001
 - Guide star centroids: FGS data, described in KSCI-19112-002
-- Star centroids: K2 long cadence light curves, campaigns 5 and 18
+- Star centroids, brightness and pixel masks: K2 long cadence light curves,
+  campaigns 5 and 18
 
 ## Numbers
 
@@ -49,6 +50,11 @@ From other parts of campaign 5:
 The tilt depends on the assumed inertia and rotor inertia. Only their
 combination is measured.
 
+- width of a science star, 0.64 pixel (`evidence/light.py`), from one star
+
+From campaign 18, for the final test only (`evidence/fit_campaign.py`): wheel
+speeds at the start, Z torque, roll torque and guide star noise.
+
 ## Assumed
 
 - Inertia of a uniform cylinder. No inertia tensor was published.
@@ -60,7 +66,7 @@ combination is measured.
 - No gyro in the flight program, since no noise figures were found.
 - Thruster leak of the momentum pair into roll, valve delay, off time and
   specific impulse 215 s, from the primer.
-- Roll torque swings by 30 percent over two days, about the spread seen between
+- In campaign 5 roll torque swings by 30 percent over two days, about the spread seen between
   quiet stretches.
 - All limits and waiting times in `flight/`. Kepler's were not published.
 - Every fault in `main.py`.

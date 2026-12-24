@@ -1,0 +1,9 @@
+data/
+dbs/
+assets/schematics/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+._*
+.DS_Store

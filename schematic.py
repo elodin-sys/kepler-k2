@@ -26,32 +26,54 @@ def replay_layout():
     )
 
 
-def flight_layout():
+def flight_layout(with_record):
+    def graph(signals, name, low=None, high=None, **more):
+        ranges = {} if low is None else {"auto_y_range": False, "y_min": low, "y_max": high}
+        return ui.graph(signals, name=name, **ranges, **more)
+
+    def beside(signal):
+        return f"flight.{signal}, kepler.{signal}" if with_record else f"kepler.{signal}"
+
+    roll = "kepler.pointing_error[0]"
+    colors = {"colors": [MODEL]}
+    if with_record:
+        roll, colors = f"flight.roll, {roll}", {"colors": [FLIGHT, MODEL]}
+    view = ui.viewport(
+        name="Pointing error, 1000 times larger",
+        fov=40.0,
+        pos="(0,0,0,1, 9,9,6)",
+        look_at="(0,0,0,1, 0,0,0)",
+        show_grid=False,
+        active=True,
+    )
     return ui.schematic(
         ui.hsplit(
             ui.vsplit(
-                ui.graph(
-                    "kepler.pointing_error[0], kepler.fsw[2]",
-                    name="Roll, arcsec (white true, orange flight estimate)",
-                    auto_y_range=False,
-                    y_min=-40.0,
-                    y_max=40.0,
-                    colors=[FLIGHT, MODEL],
-                ),
-                ui.graph(
-                    "kepler.pointing_error[1], kepler.pointing_error[2]",
-                    name="Y and Z error, arcsec",
-                    auto_y_range=False,
-                    y_min=-2.0,
-                    y_max=2.0,
-                ),
-                ui.graph("kepler.wheel_rpm", name="Wheel speed, rpm"),
+                view,
+                graph("kepler.starlight", "Light from a centre and an edge star", 0.95, 1.01),
+                graph("kepler.fsw[5]", "Guide stars used", 0.0, 4.5),
             ),
             ui.vsplit(
-                ui.graph("kepler.fsw[0]", name="Mode: 0 coarse 1 fine 2 tweak 3 resat 4 recover"),
-                ui.graph("kepler.fsw[5]", name="Guide stars used"),
-                ui.graph("kepler.jet_cmd", name="Thruster on time, ms"),
-                ui.graph("kepler.fuel_used", name="Hydrazine used, g"),
+                graph(
+                    roll, "Roll, arcsec (white Kepler, orange this program)", -40.0, 40.0, **colors
+                ),
+                graph(beside("wheel_rpm"), "Wheel speeds, rpm"),
+                graph(
+                    "kepler.fsw[0]", "Mode: 0 coarse 1 fine 2 tweak 3 resat 4 recover", -0.2, 4.2
+                ),
+                graph("kepler.fuel_used", "Hydrazine used, g"),
             ),
+        ),
+        ui.object_3d("show.pose", mesh=ui.box(4.7, 2.0, 2.0, color=ui.color(200, 200, 210))),
+        ui.object_3d(
+            "show.pose.translate_body(-0.6, 1.15, 0.0)",
+            mesh=ui.box(3.0, 0.1, 2.7, color=ui.color(30, 60, 140)),
+        ),
+        ui.vector_arrow(
+            "(-3.0, 7.5, 0.0)",
+            origin="show.pose",
+            name="Sun",
+            show_name=False,
+            color=ui.color(255, 210, 60),
         ),
     )

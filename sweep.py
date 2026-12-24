@@ -17,7 +17,18 @@ import modal
 
 RELEASE = "https://github.com/elodin-sys/elodin/releases/download/v0.23.0"
 HERE = Path(__file__).parent
-CODE = ("main", "params", "plant", "detectors", "optics", "link", "schematic", "score")
+CODE = (
+    "main",
+    "params",
+    "plant",
+    "detectors",
+    "optics",
+    "link",
+    "schematic",
+    "score",
+    "campaigns",
+    "starlight",
+)
 
 # Elodin 0.23 for Linux wants glibc 2.39 and FFmpeg 6, which Ubuntu 24.04 has,
 # and Python 3.13, which it does not.
@@ -36,7 +47,7 @@ image = (
         *("curl", "libasound2t64", "libudev1", "libwayland-client0", "libxkbcommon0"),
         *("libavcodec60", "libavdevice60", "libavutil58", "libswscale7"),
     )
-    .pip_install("elodin==0.23.0", "numpy", "polars", "pyarrow")
+    .pip_install("elodin==0.23.0", "numpy", "polars", "pyarrow", "scipy")
     .run_commands(
         *(
             f"curl -sL {RELEASE}/{name}.tar.gz | tar xz --strip-components=1 -C /usr/local/bin"
@@ -48,7 +59,9 @@ image = (
 )
 for name in CODE:
     image = image.add_local_file(HERE / f"{name}.py", f"/k2/{name}.py")
-image = image.add_local_dir(HERE / "flight", "/k2/flight", ignore=["**/._*", "**/__pycache__"])
+image = image.add_local_file(HERE / "stars.json", "/k2/stars.json").add_local_dir(
+    HERE / "flight", "/k2/flight", ignore=["**/._*", "**/__pycache__"]
+)
 
 FLY = """
 cd /k2

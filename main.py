@@ -6,13 +6,13 @@
 Settings come from the environment: K2_CASE (see CASES), K2_HOURS, K2_POLICY
 (predictive or fixed), K2_SEED, K2_TICKS (physics ticks per guide frame) and
 K2_DRAW (0 is the standard spacecraft, other numbers are random variations).
+K2_CAMPAIGN picks the sky and the sunlight.
 """
 
 import os
 import socket
 import sys
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 
 import elodin as el
@@ -21,9 +21,12 @@ import numpy as np
 
 import params as p
 import plant
+from campaigns import CAMPAIGNS
 from detectors import Detectors, StarFault
 from link import COMMAND_PORT, SENSOR_PORT, Command, Sensors
+from optics import CAMPAIGN
 from schematic import flight_layout
+from starlight import ScienceStar
 
 
 @dataclass
@@ -51,6 +54,7 @@ CASES = {
     ),
 }
 
+SKY = CAMPAIGNS[int(CAMPAIGN)]
 CASE = CASES[os.environ.get("K2_CASE", "nominal")]
 HOURS = float(os.environ.get("K2_HOURS", str(CASE.hours)))
 POLICY = os.environ.get("K2_POLICY", "predictive")
@@ -59,11 +63,8 @@ TICKS = int(os.environ.get("K2_TICKS", "104"))  # 104 gives 1.002 kHz
 PORT_SHIFT = int(os.environ.get("K2_PORT_SHIFT", "0"))
 DT = p.GUIDE_PERIOD / TICKS
 
-# What the flight program does not know, all [A]. Roll torque swings by the
-# spread seen between quiet stretches of campaign 5; jets are not all equal.
-ROLL_SWING, SWING_HOURS = 0.3, 48.0
+# The flight program does not know that the jets are not all equal [A]
 JET_STRENGTH = np.array([0.95, 1.05, 0.97, 1.0])
-START_WHEELS = np.array([3463.0, -3667.0])  # rpm, campaign 5 on 18 May 2015 [S]
 
 
 @dataclass
@@ -73,7 +74,6 @@ class Vehicle:
 
     roll_torque: float = 1.0
     z_torque: float = 1.0
-    phase: float = 0.0  # of the slow swing in roll torque, rad
     inertia: tuple = (1.0, 1.0)  # roll, then Y and Z together
     tilt: float = 1.0
     jets: tuple = tuple(JET_STRENGTH)
@@ -90,7 +90,6 @@ def draw_vehicle(number):
     return Vehicle(
         roll_torque=u(-1.5, 1.5),
         z_torque=u(0.7, 1.3),
-        phase=u(0, 2 * np.pi),
         inertia=(u(0.85, 1.15), u(0.85, 1.15)),
         tilt=u(0.8, 1.2),
         jets=(u(0.7, 1.05), u(0.7, 1.05), u(0.9, 1.05), 1.0),
@@ -108,6 +107,10 @@ FlightState = plant.component(
 GuideStars = plant.component("guide_offset", (8,), "x1,x5,x21,x25,y1,y5,y21,y25")  # pixels
 Brightness = plant.component("guide_brightness", (4,), "m1,m5,m21,m25")
 WheelRpm = plant.component("wheel_rpm", (2,), "rw1,rw3")
+Starlight = plant.component("starlight", (2,), "centre,edge")  # 1 is no pointing error
+Roll = plant.component("roll", ())  # arcsec
+# not world_pos, or the integrator would try to move it
+Pose = plant.component("pose", (7,), "q0,q1,q2,q3,x,y,z")
 
 
 @el.dataclass
@@ -118,11 +121,49 @@ class Recorded(el.Archetype):
     wheel_rpm: WheelRpm
     jet_cmd: plant.JetCmd
     fuel_used: plant.FuelUsed
+    starlight: Starlight
+
+
+@el.dataclass
+class Record(el.Archetype):
+    flight_mark: plant.FlightMark
+    roll: Roll
+    wheel_rpm: WheelRpm
+
+
+@el.dataclass
+class Shown(el.Archetype):
+    """Copy of the spacecraft with its pointing error magnified, for the 3D view."""
+
+    pose: Pose
+
+
+MAGNIFY = 1000
+
+
+def magnified(error):
+    turn = np.asarray(error) * MAGNIFY / p.ARCSEC
+    angle = np.linalg.norm(turn)
+    axis = turn / max(angle, 1e-12)
+    return np.concatenate([axis * np.sin(angle / 2), [np.cos(angle / 2)], np.zeros(3)])
+
+
+def flight_record():
+    """What the real spacecraft did in the same days, if the data is here."""
+    try:
+        from evidence.fit_roll import series
+        from evidence.records import wheel_speeds
+
+        seconds, roll, wheel_seconds, _ = series(int(CAMPAIGN))
+        speeds = wheel_speeds(int(CAMPAIGN))
+    except FileNotFoundError:
+        return None
+    return seconds, roll, wheel_seconds, speeds["rw1"], speeds["rw3"]
 
 
 def outside_torque():
-    size = np.array([VEHICLE.roll_torque, 1.0, VEHICLE.z_torque])
-    steady = jnp.array(p.solar_pressure(p.SUN_RANGE_AU[5]) * p.SUN_ARM * size)
+    hours, roll = (jnp.array(v) for v in SKY.roll_torque)
+    roll, z = roll * VEHICLE.roll_torque, SKY.z_torque * VEHICLE.z_torque
     kick, kick_start = jnp.array(CASE.kick), CASE.kick_hour * 3600
 
     @el.system
@@ -130,8 +171,7 @@ def outside_torque():
         tick: el.Query[el.SimulationTick], q: el.Query[plant.SunTorque]
     ) -> el.Query[plant.SunTorque]:
         t = tick[0] * DT
-        swing = 1 + ROLL_SWING * jnp.sin(2 * jnp.pi * t / (SWING_HOURS * 3600) + VEHICLE.phase)
-        now = steady.at[0].multiply(swing)
+        now = jnp.array([jnp.interp(t / 3600, hours, roll), 0.0, z])
         hit = (t >= kick_start) & (t < kick_start + 1.0) & (kick_start >= 0)
         return q.map(plant.SunTorque, lambda _: now + hit * kick)
 
@@ -146,15 +186,22 @@ def rpm(speed: plant.WheelSpeed) -> WheelRpm:
 class Bridge:
     """Swaps one packet pair with the flight program per guide frame."""
 
-    READS = ("kepler.world_pos", "kepler.wheel_speed")
+    READS = ("kepler.world_pos", "kepler.wheel_speed", "kepler.pointing_error")
 
     def __init__(self, last_frame):
-        self.detectors = Detectors(SEED, CASE.faults, VEHICLE.star_noise, VEHICLE.tracker_offset)
+        self.detectors = Detectors(
+            SEED,
+            CASE.faults,
+            VEHICLE.star_noise * np.array(SKY.guide_noise) / p.GUIDE_NOISE,
+            VEHICLE.tracker_offset,
+        )
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("127.0.0.1", COMMAND_PORT + PORT_SHIFT))
         self.flight = ("127.0.0.1", SENSOR_PORT + PORT_SHIFT)
         self.last_frame = last_frame
         self.missed = 0
+        self.stars = [ScienceStar(int(CAMPAIGN), name) for name in ("centre", "edge")]
+        self.record = flight_record()
         self.fsw = np.zeros(7)
         self.rng = np.random.default_rng([SEED, 1])
 
@@ -182,6 +229,10 @@ class Bridge:
         writes = {
             "kepler.guide_offset": np.r_[s.x, s.y],
             "kepler.guide_brightness": s.brightness,
+            "kepler.starlight": np.array(
+                [x.light(now["kepler.pointing_error"]) for x in self.stars]
+            ),
+            "show.pose": magnified(now["kepler.pointing_error"]),
         }
         if c is None:
             # wheels keep the last torque, jets must not, and nobody vouches
@@ -204,6 +255,11 @@ class Bridge:
                     c.star_age,
                 ]
             )
+        if self.record:
+            seconds, roll, wheel_seconds, *rpm = self.record
+            t = frame * p.GUIDE_PERIOD
+            writes["flight.roll"] = np.array(np.interp(t, seconds, roll))
+            writes["flight.wheel_rpm"] = np.array([np.interp(t, wheel_seconds, w) for w in rpm])
         ctx.component_batch_operation(writes=writes)
         if frame >= self.last_frame:
             self.sock.sendto(
@@ -217,7 +273,7 @@ def main():
     world = el.World()
     plant.spawn(
         world,
-        START_WHEELS * p.RPM,
+        np.array(SKY.wheels) * p.RPM,
         np.zeros(3),
         error=CASE.start_error,
         rate=np.array(CASE.start_rate) / p.ARCSEC,
@@ -227,13 +283,21 @@ def main():
                 jnp.zeros(7),
                 jnp.zeros(8),
                 jnp.ones(4),
-                jnp.array(START_WHEELS),
+                jnp.array(np.array(SKY.wheels)),
                 jnp.zeros(4),
                 jnp.zeros(()),
+                jnp.ones(2),
             )
         ],
     )
-    world.schematic(flight_layout(), "kepler.kdl")
+    world.spawn([Shown(jnp.array(magnified(np.zeros(3))))], name="show")
+    bridge = Bridge(total - 1)
+    if bridge.record:
+        world.spawn(
+            [Record(jnp.zeros(()), jnp.zeros(()), jnp.array(SKY.wheels))],
+            name="flight",
+        )
+    world.schematic(flight_layout(bridge.record is not None), "kepler.kdl")
     if len(sys.argv) > 1 and sys.argv[1] in ("run", "editor"):
         world.recipe(
             el.s10.PyRecipe.process(
@@ -247,6 +311,7 @@ def main():
                     *("--command-port", str(COMMAND_PORT + PORT_SHIFT)),
                 ],
                 cwd=str(Path(__file__).parent),
+                env={"K2_CAMPAIGN": CAMPAIGN},
             )
         )
     system = (
@@ -256,13 +321,12 @@ def main():
         | plant.measure
         | rpm
     )
-    bridge = Bridge(total - 1)
     world.run(
         system,
         simulation_rate=1 / DT,
         telemetry_rate=1 / p.GUIDE_PERIOD,
         max_ticks=total * TICKS,
-        start_timestamp=int(datetime(2015, 5, 18, tzinfo=UTC).timestamp() * 1e6),
+        start_timestamp=int(SKY.begin.timestamp() * 1e6),
         db_path=os.environ.get("ELODIN_DB_PATH"),
         interactive=False,
         post_step=bridge.post_step,

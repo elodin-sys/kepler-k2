@@ -5,11 +5,17 @@ axis, y away from it. The real modules are rotated differently, which would
 relabel the pixels but not change what can be measured.
 """
 
+import json
+import os
+from pathlib import Path
+
 import numpy as np
 
 import params as p
 
-STARS = p.GUIDE_STARS
+CAMPAIGN = os.environ.get("K2_CAMPAIGN", "5")
+_book = json.loads((Path(__file__).parent / "stars.json").read_text())
+STARS = np.array(_book[CAMPAIGN]["guides"])
 X_AXES = np.cross([1.0, 0.0, 0.0], STARS)
 X_AXES /= np.linalg.norm(X_AXES, axis=1, keepdims=True)
 Y_AXES = np.cross(STARS, X_AXES)

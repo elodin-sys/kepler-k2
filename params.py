@@ -57,6 +57,7 @@ DAMPING = 0.7
 LONG_CADENCE = 270 * (58 * 0.1037897052288 + 0.518948526144)  # s, raw headers [S]
 WINDOW_SPACING = 12 * LONG_CADENCE
 PIXEL = 3.98  # arcsec per science pixel, K2 Handbook fig. 5 [S]
+SPOT_WIDTH = 0.64  # pixels, sigma of a science star, evidence/light.py [F]
 EDGE_RADIUS = np.radians(8.0)  # edge star used in KSCI-19150 fig. 3 [S]
 
 # Sunlight torque as pressure times an area-arm product, m^3. Fitted on the
@@ -73,17 +74,7 @@ EXPOSE, READOUT, FRAMES = 58, 5, 270
 CADENCE_TICKS = (EXPOSE + READOUT) * FRAMES
 WINDOW_TICKS = 12 * CADENCE_TICKS
 
-# Guide stars on modules 1, 5, 21 and 25: direction in body axes from the
-# catalogue positions and the campaign 5 attitude [S].
-GUIDE_STARS = np.array(
-    [
-        [0.993129, -0.099011, 0.062389],
-        [0.993301, -0.059704, -0.098938],
-        [0.993086, 0.059977, 0.100906],
-        [0.993281, 0.099278, -0.059469],
-    ]
-)
-GUIDE_STARS /= np.linalg.norm(GUIDE_STARS, axis=1, keepdims=True)
+# Guide stars on modules 1, 5, 21 and 25. Their directions are in stars.json.
 GUIDE_KP = np.array([8.77, 8.64, 11.10, 9.81])
 GUIDE_PIXEL = 1.92  # arcsec, Kepler Instrument Handbook [S]
 GUIDE_APERTURE = 35  # pixels across [S]

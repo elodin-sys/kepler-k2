@@ -56,7 +56,7 @@ def test_noiseless_stars_give_the_attitude_back():
 def test_one_star_cannot_see_rotation_about_itself():
     h = optics.SENSITIVITY[[0, 4]]
     assert np.linalg.matrix_rank(h, tol=1e-6) == 2
-    assert np.abs(h @ p.GUIDE_STARS[0]).max() < 1e-12
+    assert np.abs(h @ optics.STARS[0]).max() < 1e-12
     assert np.linalg.matrix_rank(optics.SENSITIVITY, tol=1e-6) == 3
 
 

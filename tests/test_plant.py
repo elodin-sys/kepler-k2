@@ -1,0 +1,95 @@
+import elodin as el
+import jax.numpy as jnp
+import numpy as np
+import pytest
+
+import params as p
+import plant
+
+SPIN = np.array([3500.0, -3500.0]) * p.RPM
+
+
+def simulate(seconds, dt, before=None, **state):
+    world = el.World()
+    plant.spawn(world, **{"wheel_speed": SPIN, "sun_torque": np.zeros(3), **state})
+    system = plant.dynamics(dt) | plant.measure
+    if before is not None:
+        system = before | system
+    sim = world.build(system, simulation_rate=1 / dt)
+    sim.run(round(seconds / dt), show_progress=False)
+    return sim.history(
+        ["kepler.world_pos", "kepler.world_vel", "kepler.wheel_speed", "kepler.pointing_error"]
+    )
+
+
+def column(df, name):
+    return np.array(df[f"kepler.{name}"].to_list())
+
+
+def rotate(q, v):
+    u, w = q[:, :3], q[:, 3:]
+    return v + 2 * np.cross(u, np.cross(u, v) + w * v)
+
+
+def momentum(df):
+    """Total angular momentum in inertial axes."""
+    q = column(df, "world_pos")[:, :4]
+    conj = q * np.array([-1, -1, -1, 1])
+    rate = rotate(conj, column(df, "world_vel")[:, :3])
+    wheels = column(df, "wheel_speed") * p.ROTOR_INERTIA @ p.wheel_axes().T
+    return rotate(q, rate * p.INERTIA + wheels)
+
+
+def constant_motor(torque):
+    @el.map
+    def command(_: plant.WheelCmd) -> plant.WheelCmd:
+        return jnp.array(torque)
+
+    return command
+
+
+def test_free_spin_keeps_momentum():
+    df = simulate(300, 0.1, rate=np.array([2e-4, -1e-4, 3e-4]))
+    h = momentum(df)
+    assert np.linalg.norm(h - h[0], axis=1).max() / np.linalg.norm(h[0]) < 1e-5
+
+
+def test_motor_torque_is_internal():
+    df = simulate(60, 0.01, before=constant_motor([0.02, 0.01]))
+    h = momentum(df)
+    speed = column(df, "wheel_speed")
+    assert speed[-1, 0] - speed[0, 0] > 30
+    assert np.linalg.norm(h - h[0], axis=1).max() / np.linalg.norm(h[0]) < 1e-5
+
+
+def test_jet_impulse_without_wheel_spin():
+    @el.system
+    def pulse(  # ticks count from 1
+        tick: el.Query[el.SimulationTick], jets: el.Query[plant.JetTorque]
+    ) -> el.Query[plant.JetTorque]:
+        torque = jnp.where(tick[0] <= 20, 1.9, 0.0) * jnp.array([1.0, 0.0, 0.0])
+        return jets.map(plant.JetTorque, lambda _: torque)
+
+    df = simulate(0.1, 0.001, before=pulse, wheel_speed=np.zeros(2))
+    rate = column(df, "world_vel")[-1, 0] * p.ARCSEC
+    # primer: a 20 ms pair on the launch cylinder gives 8.173 arcsec/s
+    assert rate == pytest.approx(8.173, rel=5e-3)
+
+
+def test_roll_settles_at_the_predicted_rate():
+    """With tilted wheel axes a roll impulse gives a step, not a constant rate."""
+    import replay
+
+    impulse = 3e-3
+    df = simulate(
+        400,
+        0.02,
+        before=replay.hold_pointing,
+        rate=np.array([impulse / p.JX, 0.0, 0.0]),
+    )
+    roll = column(df, "pointing_error")[:, 0]
+    hz = p.AXIS_Z * p.ROTOR_INERTIA * (SPIN[0] - SPIN[1])
+    step = impulse / (p.TILT * hz) * p.ARCSEC
+    assert roll[-1] == pytest.approx(step, rel=0.03)
+    t63 = np.argmax(roll > step * (1 - np.exp(-1))) * 0.02
+    assert t63 == pytest.approx(p.JX / (p.TILT * hz), rel=0.05)

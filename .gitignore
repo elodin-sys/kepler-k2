@@ -1,6 +1,6 @@
 data/
 dbs/
-assets/schematics/
+assets/
 .venv/
 __pycache__/
 .pytest_cache/

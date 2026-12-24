@@ -1,0 +1,7 @@
+elodin==0.23.0
+numpy
+scipy
+polars
+pyarrow
+astropy
+pytest

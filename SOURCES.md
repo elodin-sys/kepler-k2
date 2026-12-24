@@ -44,13 +44,12 @@ From other parts of campaign 5:
   to 430 arcsec in its shortest pulse, flight corrections are 20 to 35
 - wheel momentum before and after a refill, 15.6 and 25.1 N m s
 - guide star noise, from the change between frames in the one hour burst
+- width of a science star, 0.64 pixel (`evidence/light.py`), from one star
 - motor noise, set to match the Z wobble. Roll and Y come out steadier than
   flight, about 0.1 against 0.3 and 0.04 against 0.06 arcsec
 
 The tilt depends on the assumed inertia and rotor inertia. Only their
 combination is measured.
-
-- width of a science star, 0.64 pixel (`evidence/light.py`), from one star
 
 From campaign 18, for the final test only (`evidence/fit_campaign.py`): wheel
 speeds at the start, Z torque, roll torque and guide star noise.
@@ -66,7 +65,7 @@ speeds at the start, Z torque, roll torque and guide star noise.
 - No gyro in the flight program, since no noise figures were found.
 - Thruster leak of the momentum pair into roll, valve delay, off time and
   specific impulse 215 s, from the primer.
-- In campaign 5 roll torque swings by 30 percent over two days, about the spread seen between
-  quiet stretches.
+- In campaign 5 roll torque swings by 30 percent over two days, about the
+  spread seen between quiet stretches.
 - All limits and waiting times in `flight/`. Kepler's were not published.
 - Every fault in `main.py`.

@@ -27,21 +27,18 @@ def replay_layout():
 
 
 def flight_layout(with_record):
-    def graph(signals, name, low=None, high=None, **more):
-        ranges = {} if low is None else {"auto_y_range": False, "y_min": low, "y_max": high}
-        return ui.graph(signals, name=name, **ranges, **more)
+    def graph(signals, name, low, high, **more):
+        return ui.graph(signals, name=name, auto_y_range=False, y_min=low, y_max=high, **more)
 
-    def beside(signal):
-        return f"flight.{signal}, kepler.{signal}" if with_record else f"kepler.{signal}"
-
-    roll = "kepler.pointing_error[0]"
-    colors = {"colors": [MODEL]}
+    roll, wheels = "kepler.pointing_error[0]", "kepler.wheel_rpm"
+    title, colors = "Roll, arcsec", [MODEL]
     if with_record:
-        roll, colors = f"flight.roll, {roll}", {"colors": [FLIGHT, MODEL]}
+        roll, wheels = f"flight.roll, {roll}", f"flight.wheel_rpm, {wheels}"
+        title, colors = "Roll, arcsec (white: Kepler)", [FLIGHT, MODEL]
     view = ui.viewport(
-        name="Pointing error, 1000 times larger",
+        name="Pointing error x1000",
         fov=40.0,
-        pos="(0,0,0,1, 9,9,6)",
+        pos="(0,0,0,1, 10,10,6)",
         look_at="(0,0,0,1, 0,0,0)",
         show_grid=False,
         active=True,
@@ -50,25 +47,26 @@ def flight_layout(with_record):
         ui.hsplit(
             ui.vsplit(
                 view,
-                graph("kepler.starlight", "Light from a centre and an edge star", 0.95, 1.01),
-                graph("kepler.fsw[5]", "Guide stars used", 0.0, 4.5),
+                graph("kepler.starlight", "Light, centre and edge star", 0.93, 1.02),
+                share=0.4,
             ),
             ui.vsplit(
+                graph(roll, title, -40.0, 40.0, colors=colors),
                 graph(
-                    roll, "Roll, arcsec (white Kepler, orange this program)", -40.0, 40.0, **colors
+                    wheels,
+                    "Wheels, rpm",
+                    -5200.0,
+                    5200.0,
+                    colors=[c for c in colors for _ in range(2)],
                 ),
-                graph(beside("wheel_rpm"), "Wheel speeds, rpm"),
-                graph(
-                    "kepler.fsw[0]", "Mode: 0 coarse 1 fine 2 tweak 3 resat 4 recover", -0.2, 4.2
+                ui.hsplit(
+                    graph("kepler.fsw[0], kepler.fsw[5]", "Mode and stars", 0.0, 5.0),
+                    graph("kepler.fuel_used", "Hydrazine, g", 0.0, 40.0),
                 ),
-                graph("kepler.fuel_used", "Hydrazine used, g"),
+                share=0.6,
             ),
         ),
-        ui.object_3d("show.pose", mesh=ui.box(4.7, 2.0, 2.0, color=ui.color(200, 200, 210))),
-        ui.object_3d(
-            "show.pose.translate_body(-0.6, 1.15, 0.0)",
-            mesh=ui.box(3.0, 0.1, 2.7, color=ui.color(30, 60, 140)),
-        ),
+        ui.object_3d("show.pose", mesh=ui.box(4.7, 2.7, 2.7, color=ui.color(200, 200, 210))),
         ui.vector_arrow(
             "(-3.0, 7.5, 0.0)",
             origin="show.pose",

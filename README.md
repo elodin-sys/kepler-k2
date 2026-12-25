@@ -110,3 +110,8 @@ change is 18 % too small. It does not explain the star at the centre.
 - I did not do the hardware test, the wrong sign antenna case of campaign 11 or the
   failed pointing before K2 that the issue suggests.
 - `sweep.py` runs many flights on Modal and costs money.
+
+## License
+
+This project is licensed under the [Apache License, Version 2.0](./LICENSE-APACHE2) and
+[MIT License](./LICENSE-MIT).

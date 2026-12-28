@@ -26,20 +26,48 @@ On the second half, MJD 57176 to 57214, which the fit does not use:
 
 ## Campaign 18
 
-Run once, after everything is frozen. The prediction may use the Horizons Sun
-vector, the campaign 18 pointing from the K2 Handbook and the numbers above. It may
-not load anything measured from campaign 18 torques. Success is:
+Written and committed before the run. Everything below is frozen in that commit.
+
+**Frozen:** `sunlight.py`, `predict.py`, `params.py`, `thrusters.py`, `campaigns.py`,
+`sun.json`, `plant.py`, `main.py`, everything in `flight/`, and the comparison in
+`evidence/compare.py` and `evidence/sun_record.py`.
+
+**What the prediction uses:** the Sun's direction from Horizons, the campaign 18
+pointing from the K2 Handbook, the two numbers fitted on campaign 5 (reflectivity 0.427
+and centre of mass 1.016 m), and the published wheel axes. Guide star noise is the
+campaign 5 value. The wheel speeds at the start are read from the campaign 18 record.
+That is a starting point, not a torque. `tests/test_blind.py` fails if the prediction or
+the simulation opens a flight record, or if the old campaign 18 table comes back.
+
+**Step 1, the torque.** `python predict.py 18`, commit the file it writes, and only then
+`python -m evidence.compare 18`. Window: 1 to 5 June 2018. Success is:
 
 1. Mean Z torque within 10 % of flight.
 2. Mean roll torque with the right sign and within a factor of two.
 
-The starting wheel speeds are a measured starting point, not a fit.
+I expect the first to have a fair chance and the second to fail. The model already gets
+roll wrong in campaign 5, and campaign 18 used the other antenna, whose heat changes roll.
+
+**Step 2, the flight.** `main.py`, four days, seed 18, 2 physics steps per guide frame,
+skip or fire rule, with every torque predicted. Success is:
+
+1. First exposure within 60 minutes.
+2. At least 95 % of exposures after lock good, less than 1.4 pixels at the edge.
+3. Guide stars never lost.
+4. Wheels below 5200 rpm.
+5. No more than 52 g of hydrazine.
+
+The predicted roll torque is probably too large, so this may be harder than the real
+campaign was.
+
+One run of each. No second try unless the software crashes. Whatever comes out is kept.
 
 ## Not blind
 
 I had already seen the Z torque and roll drift of all of campaign 5, including that
 the roll torque changes sign in the second half. I had also seen the campaign 18
-values from the first round. The limits above were set knowing this. What the code
+values from the first round, which are still printed further down and in the git
+history. The limits above were set knowing this. What the code
 can show is that the prediction does not use them.
 
 ## Result inside campaign 5

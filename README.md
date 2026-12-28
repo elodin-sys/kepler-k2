@@ -103,8 +103,8 @@ change is 18 % too small. It does not explain the star at the centre.
 
 ## Limits
 
-- Kepler's inertia, wheel axes and thruster torque were not published. What I assumed
-  and fitted is in [SOURCES.md](SOURCES.md).
+- Kepler's inertia was not published, and the thruster directions are only known from a
+  3D model. What I assumed and fitted is in [SOURCES.md](SOURCES.md).
 - Roll jitter is about 0.1 arcsec here and 0.3 in flight.
 - The guide camera gives star positions with noise, not pixel images.
 - There is no gyro, since I found no noise figures for it.

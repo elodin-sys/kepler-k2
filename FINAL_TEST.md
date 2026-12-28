@@ -79,11 +79,11 @@ believable for solar panels.
 
 | Check on the second half | Planned fit | Limit |
 | --- | --- | --- |
-| Z torque, rms miss | 3.55e-6 N m | 3e-6, not met |
+| Z torque, rms miss | 3.56e-6 N m | 3e-6, not met |
 | the old constant misses by | 6.50e-6 N m | |
 | Sun angle of the largest Z torque | 1.6, flight 6.7 degrees | within 5, just missed |
 | Right sign of roll torque | 100 % | 80 %, met |
-| Roll torque, rms miss | 323e-9 N m | old constant 143e-9, no torque 94e-9, not met |
+| Roll torque, rms miss | 318e-9 N m | old constant 145e-9, no torque 97e-9, not met |
 
 **Then I fitted the Z torque alone.** This was not in the plan. I did it after seeing
 that roll was pulling the fit off.
@@ -115,7 +115,7 @@ frozen file changed. The prediction was committed before it was compared.
 | Mean over four days | Flight | Predicted | Limit |
 | --- | --- | --- | --- |
 | Z torque | -42.3e-6 N m | -42.9e-6 N m, 1.4 % off | 10 %, met |
-| Roll torque | -56e-9 N m | -198e-9 N m, 3.5 times too large | factor of two, not met |
+| Roll torque | -57e-9 N m | -198e-9 N m, 3.4 times too large | factor of two, not met |
 
 The Z limit was too easy. The campaign 5 mean of the same length, -46.1e-6, is 9 % off and
 would have passed too. The model is about six times closer than that, and it also gets the
@@ -138,9 +138,18 @@ The run made 14 roll corrections and 2 wheel refills. The shift at the edge was 
 on average and 1.93 at worst. Every exposure over 1.4 pixels was in the first 5.8 hours,
 when roll went from 4 to -54 arcsec. After the first correction it stayed within 31.
 
-This says the controller copes with a roll torque 3.5 times too large. It does not say
+This says the controller copes with a roll torque 3.4 times too large. It does not say
 the simulation flew like the real campaign 18, because the roll torque was wrong. 30 of
 the 33 g went into the refills, and that depends on the assumed thruster leak.
+
+## A mistake found afterwards
+
+While preparing the next test I found that the roll torque measured from flight was wrong in
+the stretches after a wheel refill. About an hour in there is one more roll correction, and the
+straight line was fitted across it. The fit now starts after the last jump. The numbers above
+are the corrected ones. Before, the roll torque of campaign 18 was -56.1e-9 instead of -57.5e-9,
+and the roll misses in campaign 5 were 323, 143 and 94e-9 instead of 318, 145 and 97e-9. No
+prediction, fitted number for the Z torque, or pass or fail changed.
 
 ---
 

@@ -17,6 +17,8 @@ from evidence.roll_from_stars import BORESIGHT, sky_basis
 CAMPAIGN_5 = (57139.0, 57213.9)
 HALF = 57176.0  # the fit stops here
 SETTLE, REFILL = 1200.0, 2.0  # s to skip after a chance to fire, N m s
+JUMP = 2.0 / ARCSEC  # change between two 40 s averages that only thrusters can make
+STORED = p.ROTOR_INERTIA * p.RPM * p.AXIS_Z  # N m s for each rpm of difference
 
 
 @dataclass
@@ -45,14 +47,15 @@ def sun_at(mjd):
     return s / np.linalg.norm(s, axis=-1, keepdims=True), np.interp(mjd, days, far)
 
 
-def stretches(files="c5_full", window=CAMPAIGN_5):
-    """All the quiet stretches between these days that have no wheel refill."""
+def quiet(files="c5_full", window=CAMPAIGN_5):
+    """Quiet stretches between chances to fire that have no wheel refill: seconds and
+    roll in rad, then seconds and rpm difference of the wheels, then both ends."""
     e = read_rows(f"{files}_AttitudeErrors", ["mx", "my", "mz", "dx", "dy", "dz"], window)
     w = read_rows(f"{files}_ReactionWheelSpeeds", ["rw1", "rw2", "rw3", "rw4"], window)
     e = e[np.isfinite(e["mx"])]
     t, tw = ((r["mjd"] - window[0]) * 86400 for r in (e, w))
     roll = -e["mx"]  # reported with the opposite sign
-    stored = p.ROTOR_INERTIA * p.RPM * p.AXIS_Z * (w["rw1"] - w["rw3"])
+    speed = w["rw1"] - w["rw3"]
 
     new = np.flatnonzero(np.diff(e["lc"]) > 0) + 1
     # the corrections all share one place in a cycle of twelve long cadences
@@ -62,18 +65,29 @@ def stretches(files="c5_full", window=CAMPAIGN_5):
     chance = max(range(12), key=lambda k: jump[phase == k].sum())
     edges = np.r_[t[0], t[new[e["lc"][new] % 12 == chance]], t[-1]]
 
-    out = []
     for a, b in pairwise(edges):
-        m = (t > a + SETTLE) & (t < b - 120)
+        # after a wheel refill there is one more correction, about an hour in
+        inside = np.flatnonzero((t[:-1] > a) & (t[1:] < b - 120) & (np.abs(np.diff(roll)) > JUMP))
+        start = t[inside[-1] + 1] if len(inside) else a
+        m = (t > start + SETTLE) & (t < b - 120)
         n = (tw > a + 180) & (tw < b - 180)
-        if not 8640 < b - a < 51840 or m.sum() < 200 or n.sum() < 20 or np.ptp(stored[n]) > REFILL:
+        if not 8640 < b - a < 51840 or m.sum() < 200 or n.sum() < 20:
             continue
-        speed = np.polyfit(t[m], roll[m], 1)[0]
+        if np.ptp(speed[n]) * STORED > REFILL:
+            continue
+        yield t[m], roll[m], tw[n], speed[n], a, b
+
+
+def stretches(files="c5_full", window=CAMPAIGN_5):
+    """The torques in each quiet stretch between these days."""
+    out = []
+    for t, roll, tw, speed, a, b in quiet(files, window):
+        stored = STORED * speed
         out.append(
             Stretch(
                 window[0] + (a + b) / 2 / 86400,
-                np.polyfit(tw[n], stored[n], 1)[0],
-                speed * p.TILT * stored[n].mean(),
+                np.polyfit(tw, stored, 1)[0],
+                np.polyfit(t, roll, 1)[0] * p.TILT * stored.mean(),
             )
         )
     return out

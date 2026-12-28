@@ -30,6 +30,21 @@ files, byte ranges and hashes.
 | Exposure timing | FGSFRPER and NUMFGSFP in the raw headers, 0.5189 s readout from the primer |
 | Sun distance and direction | JPL Horizons, target -227, centre 500@10, JD TDB 2457160.5 and 2458270.5 |
 
+### Shape and wheels, found in the second round
+
+| Value | Source |
+| --- | --- |
+| Spin axes of wheels 1 and 3: (0.574, 0.485, 0.660) and (0.574, 0.485, -0.660) | Kinzbrunner, "Analysis of science attitudes for K2 planet hunter mission", Naval Postgraduate School, 2015, table 10. It quotes Putnam and Wiemer, AAS 14-102 (Ball), which I could not read myself |
+| Solar panel areas, directions and places | Measured from the solar array part of NASA's "Kepler 1-33 scale" model, NASA 3D Resources |
+| Bus and sunshade areas and places | Same model, base and sun shield parts |
+| Total panel area 10.2 m^2, four panels | Launch press kit. The model's panels add up to 10.8 m^2, edges included |
+| Ball's own solar torque plots, for comparison | Kinzbrunner 2015, figures 51 to 53 |
+| Kepler's place through campaign 5 | JPL Horizons, target -227, centre 500@10, query in `evidence/fetch.py` |
+
+NASA says the model is "roughly at 1/33 scale" and that parts were thickened for
+printing, so sizes from it are good to a few percent at best. I said earlier that the
+wheel axes were never published. That was wrong.
+
 ## Fitted here
 
 From the first two days of the campaign 5 window (`evidence/fit_roll.py`):

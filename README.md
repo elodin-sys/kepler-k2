@@ -9,12 +9,13 @@ with my own flight program pointing it. The physics is checked against the fligh
 records. It answers issue
 [#1080](https://github.com/elodin-sys/elodin/issues/1080).
 
-![Campaign 18 in the Elodin editor](images/campaign18.png)
+![Six hours of campaign 5 in the Elodin editor](images/editor.png)
 
-The first 18.6 hours of campaign 18. White is the real Kepler, orange is this flight
-program in the same sunlight. They correct at different times because they decide for
-themselves. The purple star is near the edge of the field and loses light as the
-telescope rolls. The one in the centre does not.
+Six and a half hours of campaign 5, with every pointing error drawn 1000 times too big.
+Yellow points at the Sun, blue along the two wheels that still work, and pink along the
+direction they cannot push. Sunlight slowly rolls the telescope (orange, the real Kepler is
+white) and the guide stars drift with it, until one thruster pulse at 5.9 hours turns it
+back.
 
 ## Run it
 
@@ -22,7 +23,7 @@ You need the Elodin 0.23 command line tools and Python 3.13.
 
 ```sh
 pip install -r requirements.txt
-K2_HOURS=6.5 K2_TICKS=2 ELODIN_DB_PATH=dbs/short elodin run main.py
+K2_HOURS=6.5 K2_TICKS=2 K2_POLICY=fixed ELODIN_DB_PATH=dbs/short elodin run main.py
 elodin editor dbs/short
 ```
 
@@ -39,7 +40,7 @@ minutes on a cloud machine.
 `K2_CASE=faults` breaks guide stars and kicks the spacecraft. The other settings are
 at the top of `main.py`.
 
-For the comparison with the real spacecraft, download the flight records (62 MB):
+For the comparison with the real spacecraft, download the flight records (169 MB):
 
 ```sh
 python evidence/fetch.py
@@ -63,39 +64,63 @@ low it refills them with the thrusters.
 
 ## Results
 
-These numbers are from the first version, which used fitted torques and assumed wheel
-axes. The model has changed since and they have not all been run again.
+The tests and their limits are in [FINAL_TEST.md](FINAL_TEST.md), written before each run.
+It also has the results of the first version, from 24 December.
 
-**The model against the flight.** I fitted three numbers on the first two days of a
-four day window. Roll was then within 0.9 arcsec rms on those days and 5.1 on the two
-days it had not seen. The sizes of the thruster corrections are taken from the
-record, not predicted.
+| Question | Answer |
+| --- | --- |
+| Does the Sun's direction give the torque about Z? | Yes. Fitted on half of campaign 5, it was 1.4 % off in campaign 18 |
+| Does it give the torque that rolls the telescope? | **No.** 3.4 times too large in campaign 18, wrong sign in part of campaign 5 |
+| Do the wheel axes explain why roll settles in 40 to 50 s? | The cause and the effect of wheel speed, yes. The time is 23 % too long, since the inertia is not published |
+| Do the thruster places explain the small corrections? | The size, yes. The exact torque, no |
+| Can roll be forecast? | With roll torque measured for four days, the next four were 2.4 arcsec off per stretch. A constant drift rate did almost as well, 2.7 |
 
-![Replay of campaign 5](images/replay.png)
+**Sunlight.** `sunlight.py` adds up the push on eleven flat surfaces. Two numbers are fitted,
+how shiny they are and where the centre of mass is. The roll torque is about a thousandth of
+the torque about Z. A panel angle wrong by 0.1 degree changes it by more than its own size. So
+campaign 5 flies with the roll torque measured in flight. Campaign 18 flew with everything
+predicted.
+
+**Settling.** The wheels store momentum. When the body rolls, that pushes on Y, the wheels
+push back, and because their axes are tilted they also slow the roll. It works like a brake.
+`evidence/roll_settling.py` compares this with 90 corrections.
+
+**Thrusters.** In NASA's 3D model the eight thrusters point almost at the telescope axis, so a
+pair turns roll with about 0.035 N m. The primer's 1.9 N m would need pulses of 1 ms. Flight
+used 20 to 100.
+
+![Four days of campaign 5, model and flight](images/replay_physics.png)
+
+Four days of campaign 5. White is flight and orange is the model, with perfect pointing. The
+wheel speeds come from the sunlight model. Roll uses the mean torque measured on the first two
+days. It is 3.7 arcsec off on those days and 13.3 on the next two, when the real torque got
+weaker. The first version was closer, 0.9 and 5.1, because it fitted three numbers to this window. The
+jumps are read from the record, not predicted.
 
 **My flight program**, simulated:
 
-| | Skip or fire | Fixed schedule |
-| --- | --- | --- |
-| Campaign 5, 2 days: good exposures | 99.53 % | 99.18 % |
-| fuel | 18.5 g | 18.2 g |
-| Campaign 18, 4 days: good exposures | 99.48 % | 99.13 % |
-| fuel | 33.6 g | 33.5 g |
-| mean shift at the edge | 0.38 pixel | 0.18 pixel |
+| | Good exposures | Fuel | Limits |
+| --- | --- | --- | --- |
+| Campaign 18, 4 days, all torque predicted | 96.8 % | 33.0 g | all five met |
+| Campaign 5, 2 days, 20 varied spacecraft, skip or fire | 99.55 % | 17.2 g | |
+| the same, fixed schedule | 99.17 % | 17.2 g | |
 
 Good means less than 1.4 pixels of shift, 8 degrees from the centre, counted from the
-first exposure. These runs use 2 physics steps per guide frame. A two day run at
-1 kHz gave the same decisions and a worst shift within 0.002 pixel. The controller and the limits were fixed before the campaign 18 run,
-see [FINAL_TEST.md](FINAL_TEST.md).
+first exposure. In campaign 18 every blurred exposure was in the first 5.8 hours, before the
+flight program had measured the drift.
 
-**Skipping corrections did not pay off.** A refill costs about 17 g and a correction
-about 0.05 g, so there is almost no fuel to save, and the stars move twice as much. In
-20 varied spacecraft skipping gave more exposures per gram in 15, by 0.5 % in the
-middle case. I would fly the fixed schedule.
+**Skipping corrections did not pay off.** Over 20 pairs of runs it changed fuel by
+-0.01 +- 0.15 g (95 % interval), because nearly all fuel goes into refilling the wheels. It gave
+0.38 % more exposures and more than twice the motion. I would fly the fixed schedule.
+
+**Checks on the simulation.** Total momentum in free spin stays the same to rounding error, and
+the error falls with the time step as it should. The flight program sends the same commands, bit
+for bit, with and without the flight records on disk. These runs use 2 physics steps per guide frame. A 6.5 hour
+run at 1 kHz made the same decisions at the same times, with the same worst shift.
 
 **Faults.** With one guide star dark, dim or shifted, science goes on. With all four
-dark for 6 minutes it is back 3.7 minutes after they return. After a hard kick it
-takes 7.6 minutes.
+dark for 6 minutes it is back 4.1 minutes after they return. After a hard kick it
+takes 8.6 minutes.
 
 **Starlight.** A round spot on the real pixel mask, fitted on campaign 5, follows the
 recorded brightness of an edge star in campaign 18 with correlation 1.00, but the
@@ -108,8 +133,12 @@ change is 18 % too small. It does not explain the star at the centre.
 - Roll jitter is about 0.1 arcsec here and 0.3 in flight.
 - The guide camera gives star positions with noise, not pixel images.
 - There is no gyro, since I found no noise figures for it.
-- The roll torque in campaign 18 was only a quarter stronger than in campaign 5, so it
-  was not a hard test. It was not blind either: I had seen some of its data before.
+- Sunlight physics does not explain the roll torque. Heat from the spacecraft pushes too, and
+  I left it out.
+- Campaign 18 was not a blind test. I had seen some of its data before. The code did not use
+  it, and a test checks that.
+- The fuel for a wheel refill depends on how much those thrusters leak into roll, which I
+  assumed.
 - I did not do the hardware test, the wrong sign antenna case of campaign 11 or the
   failed pointing before K2 that the issue suggests.
 - `sweep.py` runs many flights on Modal and costs money.

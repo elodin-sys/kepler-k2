@@ -1,4 +1,4 @@
-"""What the record of campaign 5 says about sunlight, with no force model.
+"""What the flight record says about sunlight, with no force model.
 
 Between two chances to fire nothing but sunlight adds momentum. The wheels take up
 the Z torque, so it is the slope of their stored momentum. The part they cannot
@@ -26,9 +26,9 @@ class Stretch:
     roll_torque: float  # N m, X torque minus tilt times Y torque
 
 
-def sun_vectors(name="horizons_c5.txt", campaign=5):
+def sun_vectors(campaign=5):
     """Days, distance in AU and unit vector to the Sun in body axes."""
-    rows = [r.split(",") for r in (DATA / name).read_text().splitlines()]
+    rows = [r.split(",") for r in (DATA / f"horizons_c{campaign}.txt").read_text().splitlines()]
     rows = [r for r in rows if len(r) > 7 and "A.D." in r[1]]
     place = np.array([[float(v) for v in r[2:5]] for r in rows])
     far = np.linalg.norm(place, axis=1)
@@ -45,12 +45,12 @@ def sun_at(mjd):
     return s / np.linalg.norm(s, axis=-1, keepdims=True), np.interp(mjd, days, far)
 
 
-def stretches():
-    """All the quiet stretches of campaign 5 that have no wheel refill."""
-    e = read_rows("c5_full_AttitudeErrors", ["mx", "my", "mz", "dx", "dy", "dz"], CAMPAIGN_5)
-    w = read_rows("c5_full_ReactionWheelSpeeds", ["rw1", "rw2", "rw3", "rw4"], CAMPAIGN_5)
+def stretches(files="c5_full", window=CAMPAIGN_5):
+    """All the quiet stretches between these days that have no wheel refill."""
+    e = read_rows(f"{files}_AttitudeErrors", ["mx", "my", "mz", "dx", "dy", "dz"], window)
+    w = read_rows(f"{files}_ReactionWheelSpeeds", ["rw1", "rw2", "rw3", "rw4"], window)
     e = e[np.isfinite(e["mx"])]
-    t, tw = ((r["mjd"] - CAMPAIGN_5[0]) * 86400 for r in (e, w))
+    t, tw = ((r["mjd"] - window[0]) * 86400 for r in (e, w))
     roll = -e["mx"]  # reported with the opposite sign
     stored = p.ROTOR_INERTIA * p.RPM * p.AXIS_Z * (w["rw1"] - w["rw3"])
 
@@ -71,7 +71,7 @@ def stretches():
         speed = np.polyfit(t[m], roll[m], 1)[0]
         out.append(
             Stretch(
-                CAMPAIGN_5[0] + (a + b) / 2 / 86400,
+                window[0] + (a + b) / 2 / 86400,
                 np.polyfit(tw[n], stored[n], 1)[0],
                 speed * p.TILT * stored[n].mean(),
             )
@@ -79,7 +79,7 @@ def stretches():
     return out
 
 
-def table():
+def table(*where):
     """Day, Z torque and roll torque of every stretch as arrays."""
-    s = stretches()
+    s = stretches(*where)
     return tuple(np.array([getattr(x, k) for x in s]) for k in ("mjd", "z_torque", "roll_torque"))

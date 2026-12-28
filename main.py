@@ -150,7 +150,10 @@ def magnified(error):
 
 
 def flight_record():
-    """What the real spacecraft did in the same days, if the data is here."""
+    """What the real spacecraft did in the same days, if the data is here. Left out
+    when the torque is predicted, so that run cannot see the answer."""
+    if SKY.roll_torque is None:
+        return None
     try:
         from evidence.fit_roll import series
         from evidence.records import wheel_speeds
@@ -164,11 +167,11 @@ def flight_record():
 
 def outside_torque():
     """Z torque comes from the Sun's direction and the shape in sunlight.py. That model
-    gets roll wrong when the pointing is perfect, so there the measured roll torque is
-    used and the model only adds how X and Y change as the spacecraft turns."""
-    if SKY.roll_torque is None:
-        raise SystemExit(f"campaign {CAMPAIGN} has no roll torque yet, see FINAL_TEST.md")
-    hours, roll = (jnp.array(v) for v in SKY.roll_torque)
+    gets roll wrong when the pointing is perfect. Where flight has been measured, that
+    roll torque is used and the model only adds how X and Y change as the spacecraft
+    turns. Otherwise the model gives everything."""
+    replayed = SKY.roll_torque is not None
+    hours, roll = (jnp.array(v) for v in SKY.roll_torque or ((0.0, 1.0), (0.0, 0.0)))
     roll = roll * 1e-9 * VEHICLE.roll_torque
     grid = np.arange(0.0, HOURS + 2.0)
     path, far = (jnp.array(v) for v in sunlight.sun_path(int(CAMPAIGN), SKY.mjd, grid))
@@ -188,7 +191,7 @@ def outside_torque():
         def one(pos):
             seen = pos.angular().inverse() @ sun
             model = sunlight.torque(seen, away, sunlight.FITTED, jnp)
-            model = model - straight * jnp.array([1.0, 1.0, 0.0])
+            model = model - replayed * straight * jnp.array([1.0, 1.0, 0.0])
             return VEHICLE.z_torque * model + measured + hit * kick
 
         return q.map(plant.SunTorque, one)
@@ -210,7 +213,7 @@ class Bridge:
         self.detectors = Detectors(
             SEED,
             CASE.faults,
-            VEHICLE.star_noise * np.array(SKY.guide_noise) / p.GUIDE_NOISE,
+            VEHICLE.star_noise,
             VEHICLE.tracker_offset,
         )
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)

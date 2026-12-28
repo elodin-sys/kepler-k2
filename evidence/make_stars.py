@@ -69,8 +69,10 @@ if __name__ == "__main__":
     }
     Path("stars.json").write_text(json.dumps(book, indent=1) + "\n")
 
-    days, far, sun = sun_vectors()
-    near = (days > 57158) & (days < 57168)
-    path = {"mjd": days[near], "range_au": far[near], "sun": sun[near]}
-    path = {"5": {k: v.round(9).tolist() for k, v in path.items()}}
-    Path("sun.json").write_text(json.dumps(path, indent=1) + "\n")
+    book = {}
+    for c in (5, 18):
+        days, far, sun = sun_vectors(c)
+        near = (days > WINDOW[c][0] - 2) & (days < WINDOW[c][1] + 4)
+        path = {"mjd": days[near], "range_au": far[near], "sun": sun[near]}
+        book[str(c)] = {k: v.round(9).tolist() for k, v in path.items()}
+    Path("sun.json").write_text(json.dumps(book, indent=1) + "\n")

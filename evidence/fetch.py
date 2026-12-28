@@ -58,7 +58,8 @@ def manifest():
             files.append((f"c{c}_{param}.bin", url, span))
     for param, span in FULL_C5.items():
         files.append((f"c5_full_{param}.bin", f"{ENG}{param}.fits", span))
-    files.append(("horizons_c5.txt", HORIZONS.format("2015-Apr-27", "2015-Jul-11"), None))
+    for c, first, last in ((5, "2015-Apr-27", "2015-Jul-11"), (18, "2018-May-29", "2018-Jun-07")):
+        files.append((f"horizons_c{c}.txt", HORIZONS.format(first, last), None))
     for c in (5, 18):
         for epic in ROLL_STARS:
             name = f"ktwo{epic}-c{c:02d}_llc.fits"

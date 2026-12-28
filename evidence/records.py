@@ -20,13 +20,16 @@ FGS_MAX_GAP = 0.7  # seconds, primer's rule for splitting the guide star record
 _KEYS = [("mjd", ">f8"), ("utc", "S23"), ("lc", ">f8"), ("sc", ">f8")]
 
 
-def _read(name, columns, campaign, trim):
+def read_rows(file, columns, window=None):
     dtype = np.dtype(_KEYS + [(c, ">f8") for c in columns])
-    rows = np.frombuffer((DATA / f"c{campaign}_{name}.bin").read_bytes(), dtype)
-    if trim:
-        start, end = WINDOW[campaign]
-        rows = rows[(rows["mjd"] >= start) & (rows["mjd"] < end)]
+    rows = np.frombuffer((DATA / f"{file}.bin").read_bytes(), dtype)
+    if window:
+        rows = rows[(rows["mjd"] >= window[0]) & (rows["mjd"] < window[1])]
     return rows
+
+
+def _read(name, columns, campaign, trim):
+    return read_rows(f"c{campaign}_{name}", columns, WINDOW[campaign] if trim else None)
 
 
 def pointing_error(campaign, axis, trim=True):

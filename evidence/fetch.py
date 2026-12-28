@@ -1,8 +1,9 @@
 """Download the K2 flight records used by this project into data/.
 
 The engineering bundles cover the whole mission (1.7 GB for one axis), so only
-the rows around each four day window are requested. Byte ranges, sizes and
-hashes come from the primer in elodin issue #1080.
+the rows around each four day window are requested, plus all of campaign 5 for
+two of them. The four day byte ranges, sizes and hashes come from the primer in
+elodin issue #1080. Every request is written to data/queries.txt.
 """
 
 import hashlib
@@ -20,11 +21,26 @@ ERROR_4S = {5: (464323350, 469102849), 18: (1664704125, 1669483624)}
 ERROR_40S = {5: (78641820, 79468319), 18: (278457505, 279284004)}
 WHEELS = {5: (15012758, 15139157), 18: (42809382, 42935781)}
 
+# All of campaign 5, for the sunlight model
+FULL_C5 = {
+    "ReactionWheelSpeeds": (14254358, 16908757),
+    "AttitudeErrors": (73511820, 90991819),
+}
+
+# Kepler (-227) seen from the Sun, equatorial axes, AU, one row a day
+HORIZONS = (
+    "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&COMMAND=%27-227%27"
+    "&CENTER=%27500%4010%27&EPHEM_TYPE=VECTORS&REF_PLANE=FRAME&OUT_UNITS=AU-D"
+    "&START_TIME=%27{}%27&STOP_TIME=%27{}%27&STEP_SIZE=%271d%27&VEC_TABLE=2&CSV_FORMAT=YES"
+)
+
 ROLL_STARS = ("211414081", "211554132", "211761571", "212013868", "212032829")
 
 SHA256 = {
     "c5_ADATTERRX.bin": "e45b71804d5789bb91a5aa20df4a4db731aa58e0b752426b04c0ee5a615c7ddf",
     "c18_ADATTERRX.bin": "178cacd03e99312f80109ba5dc34068d98400001d8cbb22c24ebe63893ba871d",
+    "c5_full_ReactionWheelSpeeds.bin": "624c9aaeb77f2ff34ada66454a75617aedc790af4d24ccf1c87d74df8d958286",
+    "c5_full_AttitudeErrors.bin": "107b5717b0fea4d0892e9b123b5b10011c6e08741aa40c35349a2d9a99f12bdc",
     "ktwo-flc-c05-xx.txt.tar.gz": "367757a6b09bec63bc91525d96ab5db134e781c7bd7a14fe8bb6e6278548a681",
     "ktwo-flc-c18-xx.txt.tar.gz": "f3d787237c28b898196e682657851004e0b1518c151420dba7fcef51da675157",
 }
@@ -38,6 +54,9 @@ def manifest():
         ranges = {"AttitudeErrors": ERROR_40S, "ReactionWheelSpeeds": WHEELS}.get(param, ERROR_4S)
         for c, span in ranges.items():
             files.append((f"c{c}_{param}.bin", url, span))
+    for param, span in FULL_C5.items():
+        files.append((f"c5_full_{param}.bin", f"{ENG}{param}.fits", span))
+    files.append(("horizons_c5.txt", HORIZONS.format("2015-Apr-27", "2015-Jul-11"), None))
     for c in (5, 18):
         for epic in ROLL_STARS:
             name = f"ktwo{epic}-c{c:02d}_llc.fits"
@@ -83,13 +102,15 @@ def download(name, url, span):
         path.write_bytes(body)
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     if name in SHA256 and digest != SHA256[name]:
-        raise RuntimeError(f"{name}: hash does not match the primer")
-    note = "primer hash ok" if name in SHA256 else digest[:16]
+        raise RuntimeError(f"{name}: hash does not match")
+    note = "hash ok" if name in SHA256 else digest[:16]
     return f"{path.stat().st_size:>10}  {note}  {name}"
 
 
 def main():
     DATA.mkdir(exist_ok=True)
+    lines = [f"{name}  {url}  bytes {span or 'all'}\n" for name, url, span in manifest()]
+    (DATA / "queries.txt").write_text("".join(lines))
     with ThreadPoolExecutor(6) as pool:
         jobs = [pool.submit(download, *f) for f in manifest()]
     failed = 0

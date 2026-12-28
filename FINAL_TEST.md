@@ -1,4 +1,50 @@
-# Final test: Campaign 18
+# Second round: sunlight from physics
+
+Written on 28 December 2026, before the new model was fitted to anything. The first
+test, on 24 December, is kept further down.
+
+## What is fitted
+
+Three numbers, on campaign 5 only, MJD 57139 to 57176 (27 April to 3 June 2015):
+
+1. reflectivity, one value for every surface, mirror-like
+2. how far the centre of mass is along the telescope
+3. how far it is to the side, along Z
+
+Panel shapes, wheel axes and the Sun's direction come from SOURCES.md and are not
+fitted. The data is the wheel momentum and the roll drift in the quiet stretches
+between chances to fire. Wheel refills are left out.
+
+## Checks inside campaign 5
+
+On the second half, MJD 57176 to 57214, which the fit does not use:
+
+1. Z torque within 3e-6 N m rms, and closer than the old constant.
+2. The Sun angle where Z torque is largest within 5 degrees of flight.
+3. Roll torque: right sign in at least 80 % of the stretches, and a smaller rms
+   error than both the old constant and no roll torque at all.
+
+## Campaign 18
+
+Run once, after everything is frozen. The prediction may use the Horizons Sun
+vector, the campaign 18 pointing from the K2 Handbook and the numbers above. It may
+not load anything measured from campaign 18 torques. Success is:
+
+1. Mean Z torque within 10 % of flight.
+2. Mean roll torque with the right sign and within a factor of two.
+
+The starting wheel speeds are a measured starting point, not a fit.
+
+## Not blind
+
+I had already seen the Z torque and roll drift of all of campaign 5, including that
+the roll torque changes sign in the second half. I had also seen the campaign 18
+values from the first round. The limits above were set knowing this. What the code
+can show is that the prediction does not use them.
+
+---
+
+# First round: Campaign 18
 
 Written before the run. The controller was tuned on campaign 5 only.
 

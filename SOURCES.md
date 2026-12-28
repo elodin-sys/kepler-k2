@@ -38,6 +38,7 @@ files, byte ranges and hashes.
 | Solar panel areas, directions and places | Measured from the solar array part of NASA's "Kepler 1-33 scale" model, NASA 3D Resources |
 | Bus and sunshade areas and places | Same model, base and sun shield parts |
 | Total panel area 10.2 m^2, four panels | Launch press kit. The model's panels add up to 10.8 m^2, edges included |
+| Places and directions of the eight thrusters | Measured from the "Kepler (A)" model, NASA 3D Resources. The press kit confirms eight 1 N thrusters on the +Y and -Y sides |
 | Ball's own solar torque plots, for comparison | Kinzbrunner 2015, figures 51 to 53 |
 | Kepler's place through campaign 5 | JPL Horizons, target -227, centre 500@10, query in `evidence/fetch.py` |
 
@@ -47,14 +48,7 @@ wheel axes were never published. That was wrong.
 
 ## Fitted here
 
-From the first two days of the campaign 5 window (`evidence/fit_roll.py`):
-
-- tilt of the direction the wheels cannot push, 1.143
-- roll torque, -5.6e-8 N m, held constant
-- Z torque from sunlight, -5.7e-5 N m
-
-From the first half of campaign 5 (`evidence/fit_sun.py`), not used by the simulation
-yet:
+From the first half of campaign 5 (`evidence/fit_sun.py`):
 
 - reflectivity of all sunlit surfaces, 0.43, mirror-like
 - centre of mass 1.02 m from the bottom of the bus. It moves to 0.78 m if the rotor
@@ -62,34 +56,34 @@ yet:
 
 From other parts of campaign 5:
 
-- roll thruster torque, 0.05 N m. The primer's 1.9 N m would move this model 280
-  to 430 arcsec in its shortest pulse, flight corrections are 20 to 35
-- wheel momentum before and after a refill, 15.6 and 25.1 N m s
+- wheel momentum before and after a refill, 12.6 and 20.3 N m s
 - guide star noise, from the change between frames in the one hour burst
 - width of a science star, 0.64 pixel (`evidence/light.py`), from one star
-- motor noise, set to match the Z wobble. Roll and Y come out steadier than
-  flight, about 0.1 against 0.3 and 0.04 against 0.06 arcsec
+- motor noise, set to match the Z wobble
 
-The tilt depends on the assumed inertia and rotor inertia. Only their
-combination is measured.
+Measured in campaign 5 and played back, not predicted: the roll torque from sunlight.
+The model in `sunlight.py` cannot give it, see FINAL_TEST.md.
 
-From campaign 18, for the final test only (`evidence/fit_campaign.py`): wheel
-speeds at the start, Z torque, roll torque and guide star noise.
+No longer fitted: the tilt of the direction the wheels cannot push, which now comes
+from the published wheel axes (1.18, it was 1.143), and the torque of the roll
+thrusters, which now comes from where they sit (0.035 N m, it was 0.05).
 
 ## Assumed
 
 - In `sunlight.py`: one reflectivity for every surface, no diffuse light, no surface
   shading another, no high gain antenna, and no heat radiated by the spacecraft.
-- Inertia of a uniform cylinder. No inertia tensor was published.
+- Inertia of a uniform cylinder. No inertia tensor was published. It makes roll settle
+  23 percent slower than flight (`evidence/roll_settling.py`). I left it, since changing it
+  would be a fit.
 - Rotor inertia of a standard Type B wheel. Kepler's were modified.
-- Z part of the wheel axes, sqrt(2/3), from the primer.
 - Damping ratio 0.7 of the pointing loop.
 - Star tracker noise 3 arcsec and alignment error about 14 arcsec. Larson et al.
   describe the alignment problem but give no size.
 - No gyro in the flight program, since no noise figures were found.
-- Thruster leak of the momentum pair into roll, valve delay, off time and
-  specific impulse 215 s, from the primer.
-- In campaign 5 roll torque swings by 30 percent over two days, about the
-  spread seen between quiet stretches.
+- Thruster valve delay, off time and specific impulse 215 s, from the primer.
+- Leak of the momentum pair into roll, 0.034 N m, what one degree of error in the
+  thruster directions would give.
+- All roll pairs are equally strong and have no side torque. The model shows pairs from
+  0.02 to 0.05 N m, but a one degree error changes that by as much as its own size.
 - All limits and waiting times in `flight/`. Kepler's were not published.
 - Every fault in `main.py`.

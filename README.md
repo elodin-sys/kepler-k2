@@ -56,12 +56,15 @@ On a Mac, keep `dbs/` off exFAT drives. The databases get very large there.
 separate process that gets only those, a rough star tracker and the wheel speeds, over
 UDP, and sends back wheel torques and thruster times. It never sees the true attitude.
 
-Two wheels can hold two axes. The third is almost the roll axis, and it creeps under
-sunlight. Every 5.9 hours the flight program predicts the roll at the next chance to
-fire and either corrects now or skips. When the wheels run low it refills them with
-the thrusters.
+Two wheels can hold two axes. The third lies halfway between the roll axis and the Sun
+side, so roll creeps under sunlight. Every 5.9 hours the flight program predicts the
+roll at the next chance to fire and either corrects now or skips. When the wheels run
+low it refills them with the thrusters.
 
 ## Results
+
+These numbers are from the first version, which used fitted torques and assumed wheel
+axes. The model has changed since and they have not all been run again.
 
 **The model against the flight.** I fitted three numbers on the first two days of a
 four day window. Roll was then within 0.9 arcsec rms on those days and 5.1 on the two

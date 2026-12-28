@@ -176,6 +176,39 @@ against 3.7 for the constant rate and 15.4 for no drift. It beat the constant ra
 so I expect the third check to be close. It fails badly when the torque changes sign, 17.7 arcsec
 in the worst block. One run.
 
+**Result.** 28 December 2026, 16 stretches, one run.
+
+| rms error of the change in roll | |
+| --- | --- |
+| simulation | 2.4 arcsec, limit 5, met |
+| no drift | 11.0 arcsec, beaten |
+| constant drift rate | 2.7 arcsec, beaten, but only just |
+
+The last check is close to a tie. The simulation was nearer than the constant rate in 7 of the
+16 stretches. It did well on the first day, when the wheels were slow and roll drifted faster, and
+then said too much drift near the end, when the real torque got weaker. What this shows is that a
+measured roll torque stays useful for about four days. It says little about the effect of wheel
+speed.
+
+## Skip or fire against the fixed schedule
+
+Written before the runs. The first round compared them with the old thrusters, so this repeats
+it with the new model.
+
+**Runs:** 20 varied spacecraft (`K2_DRAW` 1 to 20, seed the same number), campaign 5, 48 hours, 2
+physics steps per guide frame. Each flies twice, once with each rule, with the same spacecraft
+and the same noise. `python sweep.py sweep`.
+
+**Analysis:** `evidence/paired.py`, the mean of the 20 differences with a 95 % t interval.
+
+- Fuel is the main question. I will say that skipping saves fuel only if the whole interval is
+  below zero.
+- Then the good exposures after lock, the shift at the edge, and the number of corrections.
+- Failed runs are reported. A pair with a failed run is left out.
+
+I have seen the first round, so I expect no fuel saving, a few tenths of a percent more
+exposures, and more shift. One sweep.
+
 ---
 
 # First round: Campaign 18

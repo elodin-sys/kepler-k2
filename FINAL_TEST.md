@@ -105,6 +105,43 @@ than the whole torque seen in the first half. The angles of the panels are not k
 that well, and heat from the electronics pushes too (K2 Handbook 2.1.5). All
 of NASA's 3D model, with its uneven bus, did not do better.
 
+## Result on campaign 18
+
+28 December 2026, after the plan was committed. One run of each step, no crash, and no
+frozen file changed. The prediction was committed before it was compared.
+
+**Step 1, the torque.** One limit met, one not.
+
+| Mean over four days | Flight | Predicted | Limit |
+| --- | --- | --- | --- |
+| Z torque | -42.3e-6 N m | -42.9e-6 N m, 1.4 % off | 10 %, met |
+| Roll torque | -56e-9 N m | -198e-9 N m, 3.5 times too large | factor of two, not met |
+
+The Z limit was too easy. The campaign 5 mean of the same length, -46.1e-6, is 9 % off and
+would have passed too. The model is about six times closer than that, and it also gets the
+slow rise, a little too steep.
+
+Roll fails as expected. The sign is right, but the same model has the wrong sign in the
+campaign 5 window, so that is not evidence that it works.
+
+**Step 2, the flight,** with every torque predicted. All five limits met.
+
+| Limit | Result |
+| --- | --- |
+| First exposure within 60 min | 7.8 min |
+| 95 % good after lock | 96.8 % |
+| Guide stars never lost | 0 losses |
+| Wheels below 5200 rpm | 4837 rpm |
+| At most 52 g | 33.0 g |
+
+The run made 14 roll corrections and 2 wheel refills. The shift at the edge was 0.46 pixel
+on average and 1.93 at worst. Every exposure over 1.4 pixels was in the first 5.8 hours,
+when roll went from 4 to -54 arcsec. After the first correction it stayed within 31.
+
+This says the controller copes with a roll torque 3.5 times too large. It does not say
+the simulation flew like the real campaign 18, because the roll torque was wrong. 30 of
+the 33 g went into the refills, and that depends on the assumed thruster leak.
+
 ---
 
 # First round: Campaign 18

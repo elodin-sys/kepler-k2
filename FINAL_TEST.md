@@ -42,6 +42,41 @@ the roll torque changes sign in the second half. I had also seen the campaign 18
 values from the first round. The limits above were set knowing this. What the code
 can show is that the prediction does not use them.
 
+## Result inside campaign 5
+
+28 December 2026, `python -m evidence.fit_sun`, 151 stretches fitted and 154 held out.
+
+**The planned fit failed.** Reflectivity ran to its upper end, 1.0, which is not
+believable for solar panels.
+
+| Check on the second half | Planned fit | Limit |
+| --- | --- | --- |
+| Z torque, rms miss | 3.55e-6 N m | 3e-6, not met |
+| the old constant misses by | 6.50e-6 N m | |
+| Sun angle of the largest Z torque | 1.6, flight 6.7 degrees | within 5, just missed |
+| Right sign of roll torque | 100 % | 80 %, met |
+| Roll torque, rms miss | 323e-9 N m | old constant 143e-9, no torque 94e-9, not met |
+
+**Then I fitted the Z torque alone.** This was not in the plan. I did it after seeing
+that roll was pulling the fit off.
+
+| | Z alone |
+| --- | --- |
+| reflectivity | 0.43 |
+| centre of mass, from the bottom of the bus | 1.02 m |
+| Z torque miss, fitted half | 0.36e-6 N m |
+| Z torque miss, second half | 0.72e-6 N m, about 2 % |
+| Sun angle of the largest Z torque | 7.4, flight 6.7 degrees |
+
+So the shape of the spacecraft and the Sun's direction explain the Z torque.
+
+**Roll is not explained.** The model says the roll torque should change by about
+1000e-9 N m over the campaign. Flight changed by less than 200e-9. The reason it is so hard:
+turning the Sun by 0.1 degree changes the model's roll torque by 70 to 90e-9 N m, more
+than the whole torque seen in the first half. The angles of the panels are not known
+that well, and heat from the electronics pushes too (K2 Handbook 2.1.5). All
+of NASA's 3D model, with its uneven bus, did not do better.
+
 ---
 
 # First round: Campaign 18

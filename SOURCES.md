@@ -53,6 +53,13 @@ From the first two days of the campaign 5 window (`evidence/fit_roll.py`):
 - roll torque, -5.6e-8 N m, held constant
 - Z torque from sunlight, -5.7e-5 N m
 
+From the first half of campaign 5 (`evidence/fit_sun.py`), not used by the simulation
+yet:
+
+- reflectivity of all sunlit surfaces, 0.43, mirror-like
+- centre of mass 1.02 m from the bottom of the bus. It moves to 0.78 m if the rotor
+  inertia is 20 percent larger, while the reflectivity stays the same
+
 From other parts of campaign 5:
 
 - roll thruster torque, 0.05 N m. The primer's 1.9 N m would move this model 280
@@ -71,6 +78,8 @@ speeds at the start, Z torque, roll torque and guide star noise.
 
 ## Assumed
 
+- In `sunlight.py`: one reflectivity for every surface, no diffuse light, no surface
+  shading another, no high gain antenna, and no heat radiated by the spacecraft.
 - Inertia of a uniform cylinder. No inertia tensor was published.
 - Rotor inertia of a standard Type B wheel. Kepler's were modified.
 - Z part of the wheel axes, sqrt(2/3), from the primer.

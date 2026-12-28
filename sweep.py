@@ -25,6 +25,8 @@ CODE = (
     "optics",
     "link",
     "schematic",
+    "model",
+    "thrusters",
     "score",
     "campaigns",
     "starlight",

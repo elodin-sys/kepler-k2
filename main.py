@@ -108,8 +108,15 @@ FlightState = plant.component(
 GuideStars = plant.component("guide_offset", (8,), "x1,x5,x21,x25,y1,y5,y21,y25")  # pixels
 Brightness = plant.component("guide_brightness", (4,), "m1,m5,m21,m25")
 WheelRpm = plant.component("wheel_rpm", (2,), "rw1,rw3")
-Starlight = plant.component("starlight", (2,), "centre,edge")  # 1 is no pointing error
+LightChange = plant.component("light_change", (2,), "centre,edge")  # percent
 Roll = plant.component("roll", ())  # arcsec
+# Direction to the Sun as the spacecraft sees it
+SunDirection = plant.component("sun_direction", (3,), "x,y,z")
+# Sunlight torque about Z in 1e-6 N m, and the part that makes roll creep in 1e-9 N m
+SunPush = plant.component("sun_push", (2,), "z,roll")
+TurnRate = plant.component("turn_rate", (3,), "x,y,z")  # arcsec/s
+# A pulse is one sample long and gets lost when the graph shows hours, so keep the last one
+LatestPulse = plant.component("latest_pulse", (4,), "roll_pos,roll_neg,spin_pos,spin_neg")  # ms
 # not world_pos, or the integrator would try to move it
 Pose = plant.component("pose", (7,), "q0,q1,q2,q3,x,y,z")
 
@@ -122,7 +129,11 @@ class Recorded(el.Archetype):
     wheel_rpm: WheelRpm
     jet_cmd: plant.JetCmd
     fuel_used: plant.FuelUsed
-    starlight: Starlight
+    light_change: LightChange
+    sun_direction: SunDirection
+    sun_push: SunPush
+    turn_rate: TurnRate
+    latest_pulse: LatestPulse
 
 
 @el.dataclass
@@ -140,11 +151,14 @@ class Shown(el.Archetype):
 
 
 MAGNIFY = 1000
+LARGEST = np.radians(45)  # or it would tumble in the first minutes
 
 
 def magnified(error):
     turn = np.asarray(error) * MAGNIFY / p.ARCSEC
     angle = np.linalg.norm(turn)
+    turn *= min(1.0, LARGEST / max(angle, 1e-12))
+    angle = min(angle, LARGEST)
     axis = turn / max(angle, 1e-12)
     return np.concatenate([axis * np.sin(angle / 2), [np.cos(angle / 2)], np.zeros(3)])
 
@@ -180,7 +194,7 @@ def outside_torque():
     @el.system
     def light(
         tick: el.Query[el.SimulationTick], q: el.Query[el.WorldPos]
-    ) -> el.Query[plant.SunTorque]:
+    ) -> el.Query[plant.SunTorque, SunDirection]:
         t = tick[0] * DT
         sun = jnp.stack([jnp.interp(t / 3600, grid, path[:, i]) for i in range(3)])
         away = jnp.interp(t / 3600, grid, far)
@@ -192,9 +206,9 @@ def outside_torque():
             seen = pos.angular().inverse() @ sun
             model = sunlight.torque(seen, away, sunlight.FITTED, jnp)
             model = model - replayed * straight * jnp.array([1.0, 1.0, 0.0])
-            return VEHICLE.z_torque * model + measured + hit * kick
+            return VEHICLE.z_torque * model + measured + hit * kick, seen
 
-        return q.map(plant.SunTorque, one)
+        return q.map((plant.SunTorque, SunDirection), one)
 
     return light
 
@@ -202,6 +216,14 @@ def outside_torque():
 @el.map
 def rpm(speed: plant.WheelSpeed) -> WheelRpm:
     return speed / p.RPM
+
+
+@el.map
+def for_the_graphs(
+    sun: plant.SunTorque, rate: plant.BodyRate, asked: plant.JetCmd, last: LatestPulse
+) -> tuple[SunPush, TurnRate, LatestPulse]:
+    push = jnp.array([1e6 * sun[2], 1e9 * (sun[0] - p.TILT * sun[1])])
+    return push, rate * p.ARCSEC, jnp.where(asked > 0, asked, last)
 
 
 class Bridge:
@@ -250,8 +272,8 @@ class Bridge:
         writes = {
             "kepler.guide_offset": np.r_[s.x, s.y],
             "kepler.guide_brightness": s.brightness,
-            "kepler.starlight": np.array(
-                [x.light(now["kepler.pointing_error"]) for x in self.stars]
+            "kepler.light_change": np.array(
+                [100 * (x.light(now["kepler.pointing_error"]) - 1) for x in self.stars]
             ),
             "show.pose": magnified(now["kepler.pointing_error"]),
         }
@@ -307,7 +329,11 @@ def main():
                 jnp.array(np.array(SKY.wheels)),
                 jnp.zeros(4),
                 jnp.zeros(()),
-                jnp.ones(2),
+                jnp.zeros(2),
+                jnp.array([0.0, 1.0, 0.0]),
+                jnp.zeros(2),
+                jnp.zeros(3),
+                jnp.zeros(4),
             )
         ],
     )
@@ -341,6 +367,7 @@ def main():
         | plant.dynamics(DT, jnp.array(p.wheel_axes(p.TILT * VEHICLE.tilt)))
         | plant.measure
         | rpm
+        | for_the_graphs
     )
     world.run(
         system,

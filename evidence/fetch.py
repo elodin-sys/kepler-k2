@@ -2,8 +2,9 @@
 
 The engineering bundles cover the whole mission (1.7 GB for one axis), so only
 the rows around each four day window are requested, plus all of campaign 5 for
-three of them. The four day byte ranges, sizes and hashes come from the primer in
-elodin issue #1080. Every request is written to data/queries.txt.
+three of them and the four days after the campaign 18 window. The ranges and hashes
+of the four day windows come from the primer in elodin issue #1080. Every request is
+written to data/queries.txt.
 """
 
 import hashlib
@@ -49,6 +50,8 @@ SHA256 = {
     "c5_full_ReactionWheelSpeeds.bin": "624c9aaeb77f2ff34ada66454a75617aedc790af4d24ccf1c87d74df8d958286",
     "c5_full_AttitudeErrors.bin": "107b5717b0fea4d0892e9b123b5b10011c6e08741aa40c35349a2d9a99f12bdc",
     "c5_full_ADATTERRX.bin": "c08d27aba17b7a47faa43e4f9f1a80bb85271918faa4949a8261f51b06c01f1c",
+    "c18_next_ReactionWheelSpeeds.bin": "1c89eb01cfe64f516863a7597a79025a07d7a25cfc9057de2a129fda6e38f885",
+    "c18_next_AttitudeErrors.bin": "4d2ee70f2dda6cce8c2afaf81c0308e1cdda7f9c79e80112ca8978dd5a16ea3a",
     "ktwo-flc-c05-xx.txt.tar.gz": "367757a6b09bec63bc91525d96ab5db134e781c7bd7a14fe8bb6e6278548a681",
     "ktwo-flc-c18-xx.txt.tar.gz": "f3d787237c28b898196e682657851004e0b1518c151420dba7fcef51da675157",
 }

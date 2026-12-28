@@ -28,7 +28,6 @@ files, byte ranges and hashes.
 | 1.92 arcsec per guide pixel, 35 pixel aperture | Kepler Instrument Handbook KSCI-19033, FGSM KSCI-19112-002 |
 | 1 N thrusters, 20 to 100 ms on time | K2 Handbook 2.1.2 and the primer |
 | Exposure timing | FGSFRPER and NUMFGSFP in the raw headers, 0.5189 s readout from the primer |
-| Sun distance and direction | JPL Horizons, target -227, centre 500@10, JD TDB 2457160.5 and 2458270.5 |
 
 ### Shape and wheels, found in the second round
 
@@ -40,7 +39,8 @@ files, byte ranges and hashes.
 | Total panel area 10.2 m^2, four panels | Launch press kit. The model's panels add up to 10.8 m^2, edges included |
 | Places and directions of the eight thrusters | Measured from the "Kepler (A)" model, NASA 3D Resources. The press kit confirms eight 1 N thrusters on the +Y and -Y sides |
 | Ball's own solar torque plots, for comparison | Kinzbrunner 2015, figures 51 to 53 |
-| Kepler's place through campaign 5 | JPL Horizons, target -227, centre 500@10, query in `evidence/fetch.py` |
+| Kepler's place around the Sun, campaigns 5 and 18 | JPL Horizons, target -227, centre 500@10, query in `evidence/fetch.py` |
+| Mass of the bus and the photometer, 562.7 and 478 kg | Launch press kit. Used only for the range of roll inertia in `evidence/roll_settling.py` |
 
 NASA says the model is "roughly at 1/33 scale" and that parts were thickened for
 printing, so sizes from it are good to a few percent at best. I said earlier that the
@@ -54,7 +54,8 @@ From the first half of campaign 5 (`evidence/fit_sun.py`):
 - centre of mass 1.02 m from the bottom of the bus. It moves to 0.78 m if the rotor
   inertia is 20 percent larger, while the reflectivity stays the same
 
-From other parts of campaign 5:
+From other parts of campaign 5 (wheel speeds at the start of campaign 18 are read from its own
+record):
 
 - wheel momentum before and after a refill, 12.6 and 20.3 N m s
 - guide star noise, from the change between frames in the one hour burst
@@ -86,4 +87,5 @@ thrusters, which now comes from where they sit (0.035 N m, it was 0.05).
 - All roll pairs are equally strong and have no side torque. The model shows pairs from
   0.02 to 0.05 N m, but a one degree error changes that by as much as its own size.
 - All limits and waiting times in `flight/`. Kepler's were not published.
-- Every fault in `main.py`.
+- Every fault in `main.py`, and how much the 20 varied spacecraft differ.
+- The telescope tube in the 3D view (`model.py`). It has no effect on the physics.

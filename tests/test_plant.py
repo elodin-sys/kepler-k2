@@ -48,10 +48,57 @@ def constant_motor(torque):
     return command
 
 
-def test_free_spin_keeps_momentum():
-    df = simulate(300, 0.1, rate=np.array([2e-4, -1e-4, 3e-4]))
+def drift(df):
+    """Largest change of total momentum, relative to the start."""
     h = momentum(df)
-    assert np.linalg.norm(h - h[0], axis=1).max() / np.linalg.norm(h[0]) < 1e-5
+    return np.linalg.norm(h - h[0], axis=1).max() / np.linalg.norm(h[0])
+
+
+TUMBLE = np.array([0.02, -0.01, 0.03])  # rad/s, far faster than Kepler ever turns
+
+
+def test_free_spin_keeps_momentum():
+    """One hour, nothing pushing, at the step the flights use."""
+    dt = p.GUIDE_PERIOD / 2
+    assert drift(simulate(3600, dt, rate=np.array([2e-4, -1e-4, 3e-4]))) < 1e-12
+
+
+def test_free_spin_drift_is_only_the_time_step():
+    """RK4 should gain about 16 times for each halving, down to rounding."""
+    d = [drift(simulate(3600, dt, rate=TUMBLE)) for dt in (4.0, 2.0, 1.0)]
+    assert d[0] > 12 * d[1] > 144 * d[2]
+
+
+def test_drift_with_running_motors_is_second_order():
+    def wobble(dt):
+        @el.system
+        def command(
+            tick: el.Query[el.SimulationTick], q: el.Query[plant.WheelCmd]
+        ) -> el.Query[plant.WheelCmd]:
+            t = tick[0] * dt
+            torque = 0.02 * jnp.array([jnp.sin(t / 20), jnp.cos(t / 33)])
+            return q.map(plant.WheelCmd, lambda _: torque)
+
+        return command
+
+    d = [drift(simulate(3600, dt, before=wobble(dt), rate=TUMBLE)) for dt in (2.0, 1.0, 0.5)]
+    assert d[0] / d[1] == pytest.approx(4, rel=0.1) and d[1] / d[2] == pytest.approx(4, rel=0.1)
+    assert d[2] < 1e-5
+
+
+def test_momentum_check_notices_a_missing_wheel_term(monkeypatch):
+    """Without the torque of the turning wheels, as in Elodin PR 1185, it must fail."""
+
+    def wrong(dt, axes=plant.AXES):
+        @el.map
+        def effector(force: el.Force, pos: el.WorldPos, motor: plant.WheelTorque) -> el.Force:
+            return force + el.SpatialForce(torque=pos.angular() @ (-axes @ motor))
+
+        return effector
+
+    good = drift(simulate(600, 1.0, rate=TUMBLE))
+    monkeypatch.setattr(plant, "body_torque", wrong)
+    assert drift(simulate(600, 1.0, rate=TUMBLE)) > 0.1 > 1e5 * good
 
 
 def test_motor_torque_is_internal():

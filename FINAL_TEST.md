@@ -209,6 +209,23 @@ and the same noise. `python sweep.py sweep`.
 I have seen the first round, so I expect no fuel saving, a few tenths of a percent more
 exposures, and more shift. One sweep.
 
+**Result.** 28 December 2026, 40 runs, none failed, 20 whole pairs.
+
+| Skip or fire minus fixed | Mean difference, 95 % interval |
+| --- | --- |
+| Fuel | -0.01 +- 0.15 g, of about 17.2 g |
+| Good exposures after lock | +0.38 +- 0.03 %, 99.55 against 99.17 |
+| Mean shift at the edge | +0.18 +- 0.04 pixel, 0.32 against 0.14 |
+| Roll corrections in 48 hours | -5.8 +- 0.5, 1.2 against 7.0 |
+
+**Skipping does not save fuel that this test can see.** The interval has zero in it. If there is a
+saving it is below about 0.15 g in 48 hours, 1 %. Nearly all fuel goes into the wheel refills,
+which both rules do. How much a refill costs rests on the assumed thruster leak.
+
+Skipping gives a little more observing time, about 100 exposures in 13000, and a bit more than
+twice the motion. No run lost its guide stars. The spread of the 20 spacecraft is my guess, so the
+intervals are about these spacecraft and not about the real Kepler.
+
 ---
 
 # First round: Campaign 18

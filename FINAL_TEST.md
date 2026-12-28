@@ -151,6 +151,31 @@ are the corrected ones. Before, the roll torque of campaign 18 was -56.1e-9 inst
 and the roll misses in campaign 5 were 323, 143 and 94e-9 instead of 318, 145 and 97e-9. No
 prediction, fitted number for the Z torque, or pass or fail changed.
 
+## Forecast of roll, 5 to 9 June 2018
+
+Written before these four days of the flight record were downloaded. `sunlight.py` cannot
+predict the roll torque, so this asks a smaller question: if it is measured for four days, how
+well does the simulation say where roll goes in the next four?
+
+**Known:** mean roll torque of 1 to 5 June, -57.5e-9 N m, and the Z torque from `sunlight.py`.
+For each stretch between corrections, its start time, its length, and the wheel speeds at its
+start. The archive has no thruster log, so the corrections themselves are not predicted.
+
+**Predicted:** the change in roll from start to end of each stretch, by `plant.py`
+(`evidence/forecast.py`). Sunlight slows the wheels, so roll should drift faster and faster
+until the next refill.
+
+**Success:**
+
+1. rms error of the change at most 5 arcsec, 0.18 pixel at the edge of the field.
+2. Smaller than assuming no drift.
+3. Smaller than assuming the mean drift rate of 1 to 5 June, which needs no physics.
+
+The same method on the 17 blocks of four days in campaign 5 had a median error of 3.3 arcsec,
+against 3.7 for the constant rate and 15.4 for no drift. It beat the constant rate in 15 of the 17,
+so I expect the third check to be close. It fails badly when the torque changes sign, 17.7 arcsec
+in the worst block. One run.
+
 ---
 
 # First round: Campaign 18

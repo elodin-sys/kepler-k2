@@ -123,6 +123,7 @@ def spawn(
     rate=(0.0, 0.0, 0.0),
     inertia=p.INERTIA,
     extra=(),
+    name="kepler",
 ):
     """error in arcsec, rate in rad/s, wheel_speed in rad/s."""
     half = 0.5 * np.asarray(error) / p.ARCSEC
@@ -137,7 +138,7 @@ def spawn(
             Spacecraft(jnp.asarray(wheel_speed), jnp.asarray(sun_torque)),
             *extra,
         ],
-        name="kepler",
+        name=name,
     )
 
 

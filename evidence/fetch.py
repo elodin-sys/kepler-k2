@@ -28,6 +28,12 @@ FULL_C5 = {
     "ADATTERRX": (439137750, 528712949),
 }
 
+# The four days after the campaign 18 window, for evidence/forecast.py
+NEXT_C18 = {
+    "ReactionWheelSpeeds": (42919982, 43046381),
+    "AttitudeErrors": (279265005, 280167504),
+}
+
 # Kepler (-227) seen from the Sun, equatorial axes, AU, one row a day
 HORIZONS = (
     "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&COMMAND=%27-227%27"
@@ -58,7 +64,9 @@ def manifest():
             files.append((f"c{c}_{param}.bin", url, span))
     for param, span in FULL_C5.items():
         files.append((f"c5_full_{param}.bin", f"{ENG}{param}.fits", span))
-    for c, first, last in ((5, "2015-Apr-27", "2015-Jul-11"), (18, "2018-May-29", "2018-Jun-07")):
+    for param, span in NEXT_C18.items():
+        files.append((f"c18_next_{param}.bin", f"{ENG}{param}.fits", span))
+    for c, first, last in ((5, "2015-Apr-27", "2015-Jul-11"), (18, "2018-May-29", "2018-Jun-12")):
         files.append((f"horizons_c{c}.txt", HORIZONS.format(first, last), None))
     for c in (5, 18):
         for epic in ROLL_STARS:

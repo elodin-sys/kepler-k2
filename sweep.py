@@ -28,6 +28,7 @@ CODE = (
     "score",
     "campaigns",
     "starlight",
+    "sunlight",
 )
 
 # Elodin 0.23 for Linux wants glibc 2.39 and FFmpeg 6, which Ubuntu 24.04 has,
@@ -59,7 +60,8 @@ image = (
 )
 for name in CODE:
     image = image.add_local_file(HERE / f"{name}.py", f"/k2/{name}.py")
-image = image.add_local_file(HERE / "stars.json", "/k2/stars.json")
+for name in ("stars.json", "sun.json"):
+    image = image.add_local_file(HERE / name, f"/k2/{name}")
 for name in ("flight", "evidence"):  # code only, main.py runs without the flight data
     image = image.add_local_dir(HERE / name, f"/k2/{name}", ignore=["**/._*", "**/__pycache__"])
 

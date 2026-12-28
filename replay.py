@@ -1,6 +1,7 @@
 """Campaign 5, 18 to 22 May 2015: the model next to the flight record.
 
-Roll and wheel speed drift are predicted. The thruster corrections are not:
+Wheel speed drift comes from the sunlight model. Roll drift uses the mean roll torque
+measured on the first two days. The thruster corrections are not:
 their size and time are read from the flight data and applied as inputs, since
 the archive has no firing log. This run uses a plain pointing loop with perfect
 attitude, not flight software.
@@ -18,7 +19,9 @@ import numpy as np
 
 import params as p
 import plant
-from evidence.fit_roll import series
+import sunlight
+from campaigns import CAMPAIGNS
+from evidence.fit_roll import TRAIN_HOURS, series
 from evidence.records import wheel_speeds
 from schematic import replay_layout
 
@@ -128,7 +131,18 @@ def main():
     start_roll = settled(t, roll, 0.0, "after")
 
     world = el.World()
-    sun = p.solar_pressure(p.SUN_RANGE_AU[5]) * p.SUN_ARM
+    # Z from the sunlight model at the middle of the window. Roll is the mean of the
+    # measured values of the first two days, so the other two are not used.
+    sky = CAMPAIGNS[5]
+    direction, far = sunlight.sun_path(5, sky.mjd, 48.0)
+    hours, roll_torque = (np.array(v) for v in sky.roll_torque)
+    sun = np.array(
+        [
+            1e-9 * roll_torque[hours < TRAIN_HOURS].mean(),
+            0.0,
+            sunlight.torque(direction, far, sunlight.FITTED)[2],
+        ]
+    )
     plant.spawn(
         world,
         start_speed * p.RPM,

@@ -9,7 +9,8 @@ so the second leaves roll out and fits the Z torque alone.
 import numpy as np
 from scipy.optimize import least_squares
 
-from evidence.sun_record import HALF, TILT, sun_at, table
+import params as p
+from evidence.sun_record import HALF, sun_at, table
 from sunlight import Fit, torque
 
 # Spread between neighbouring stretches, N m. Sets how much each signal counts.
@@ -20,7 +21,7 @@ def predict(mjd, fit):
     """Z torque and roll torque at each time."""
     sun, far = sun_at(mjd)
     t = np.array([torque(s, r, fit) for s, r in zip(sun, far)])
-    return t[:, 2], t[:, 0] - TILT * t[:, 1]
+    return t[:, 2], t[:, 0] - p.TILT * t[:, 1]
 
 
 def fit_both(mjd, z, roll):
@@ -99,7 +100,7 @@ def main():
         sun, far = (v[0] for v in sun_at(np.array([day])))
         turned = sun + np.array([0, 0, np.radians(0.1)])
         a, b = (torque(s, far, alone) for s in (sun, turned))
-        print(f"  day {day:.0f}: {1e9 * ((b - a)[0] - TILT * (b - a)[1]):.0f}")
+        print(f"  day {day:.0f}: {1e9 * ((b - a)[0] - p.TILT * (b - a)[1]):.0f}")
 
     print("if the rotor inertia were 20 % larger")
     heavy = fit_z(mjd[first], 1.2 * z[first])

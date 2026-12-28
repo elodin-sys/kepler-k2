@@ -21,6 +21,7 @@ import numpy as np
 
 import params as p
 import plant
+import sunlight
 from campaigns import CAMPAIGNS
 from detectors import Detectors, StarFault
 from link import COMMAND_PORT, SENSOR_PORT, Command, Sensors
@@ -162,20 +163,37 @@ def flight_record():
 
 
 def outside_torque():
+    """Z torque comes from the Sun's direction and the shape in sunlight.py. That model
+    gets roll wrong when the pointing is perfect, so there the measured roll torque is
+    used and the model only adds how X and Y change as the spacecraft turns."""
+    if SKY.roll_torque is None:
+        raise SystemExit(f"campaign {CAMPAIGN} has no roll torque yet, see FINAL_TEST.md")
     hours, roll = (jnp.array(v) for v in SKY.roll_torque)
-    roll, z = roll * VEHICLE.roll_torque, SKY.z_torque * VEHICLE.z_torque
+    roll = roll * 1e-9 * VEHICLE.roll_torque
+    grid = np.arange(0.0, HOURS + 2.0)
+    path, far = (jnp.array(v) for v in sunlight.sun_path(int(CAMPAIGN), SKY.mjd, grid))
     kick, kick_start = jnp.array(CASE.kick), CASE.kick_hour * 3600
 
     @el.system
-    def sunlight(
-        tick: el.Query[el.SimulationTick], q: el.Query[plant.SunTorque]
+    def light(
+        tick: el.Query[el.SimulationTick], q: el.Query[el.WorldPos]
     ) -> el.Query[plant.SunTorque]:
         t = tick[0] * DT
-        now = jnp.array([jnp.interp(t / 3600, hours, roll), 0.0, z])
+        sun = jnp.stack([jnp.interp(t / 3600, grid, path[:, i]) for i in range(3)])
+        away = jnp.interp(t / 3600, grid, far)
+        straight = sunlight.torque(sun, away, sunlight.FITTED, jnp)
         hit = (t >= kick_start) & (t < kick_start + 1.0) & (kick_start >= 0)
-        return q.map(plant.SunTorque, lambda _: now + hit * kick)
+        measured = jnp.array([jnp.interp(t / 3600, hours, roll), 0.0, 0.0])
 
-    return sunlight
+        def one(pos):
+            seen = pos.angular().inverse() @ sun
+            model = sunlight.torque(seen, away, sunlight.FITTED, jnp)
+            model = model - straight * jnp.array([1.0, 1.0, 0.0])
+            return VEHICLE.z_torque * model + measured + hit * kick
+
+        return q.map(plant.SunTorque, one)
+
+    return light
 
 
 @el.map

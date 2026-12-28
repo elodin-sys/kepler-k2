@@ -1,4 +1,4 @@
-"""What the sky and the sunlight are like in each campaign.
+"""What the sky and the spacecraft are like at the start of each campaign.
 
 The flight program only gets the guide star positions from here (optics.py).
 """
@@ -6,83 +6,39 @@ The flight program only gets the guide star positions from here (optics.py).
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-import numpy as np
-
 import params as p
 
 
 @dataclass
 class Campaign:
     begin: datetime
+    mjd: float
     wheels: tuple  # rpm at the start, flight record [S]
-    z_torque: float  # N m, from the wheel record [F]
-    roll_torque: tuple  # hours and N m, straight lines in between
     guide_noise: tuple  # guide pixels, from the one hour burst [F]
+    # Roll torque measured in flight, hours and 1e-9 N m. sunlight.py cannot predict
+    # it, see FINAL_TEST.md. None means it has not been measured.
+    roll_torque: tuple | None
 
-
-_hours = np.arange(0.0, 97.0)
-_P5 = p.solar_pressure(p.SUN_RANGE_AU[5])
 
 CAMPAIGNS = {
     5: Campaign(
         begin=datetime(2015, 5, 18, tzinfo=UTC),
+        mjd=57160.0,
         wheels=(3375.0, -3575.0),
-        z_torque=_P5 * p.SUN_ARM[2],
-        # the fitted mean with a 30 percent swing over two days, about the
-        # spread between quiet stretches [A]
-        roll_torque=(
-            _hours,
-            _P5 * p.SUN_ARM[0] * (1 + 0.3 * np.sin(2 * np.pi * _hours / 48)),
-        ),
         guide_noise=tuple(p.GUIDE_NOISE),
+        # quiet stretches from evidence/sun_record.py
+        roll_torque=(
+            (5.9, 11.8, 17.6, 23.5, 29.4, 35.3, 41.2, 47.1)
+            + (53.0, 58.8, 64.7, 70.6, 76.5, 82.4, 88.3, 94.2),
+            (-50.4, -44.6, -58.3, -54.3, -46.8, -46.0, -55.3, -50.9)
+            + (-36.2, -65.3, -8.5, -38.3, -31.5, -39.0, -48.1, -39.1),
+        ),
     ),
-    # measured from the flight record after the controller was frozen, see
-    # FINAL_TEST.md
     18: Campaign(
         begin=datetime(2018, 6, 1, tzinfo=UTC),
+        mjd=58270.0,
         wheels=(3442.0, -3627.0),
-        z_torque=-5.161e-05,
-        roll_torque=(
-            np.array(
-                [
-                    1.1,
-                    5.2,
-                    11.1,
-                    22.9,
-                    28.8,
-                    34.7,
-                    40.5,
-                    46.4,
-                    52.3,
-                    58.2,
-                    70.0,
-                    75.9,
-                    81.7,
-                    87.6,
-                    93.3,
-                ]
-            ),
-            1e-9
-            * np.array(
-                [
-                    -75.9,
-                    -59.3,
-                    -65.1,
-                    -63.7,
-                    -72.7,
-                    -73.5,
-                    -69.3,
-                    -67.9,
-                    -59.7,
-                    -78.7,
-                    -75.0,
-                    -65.5,
-                    -74.2,
-                    -64.1,
-                    -69.6,
-                ]
-            ),
-        ),
         guide_noise=(0.0129, 0.0207, 0.0970, 0.0403),
+        roll_torque=None,
     ),
 }

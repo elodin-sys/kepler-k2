@@ -123,7 +123,7 @@ def test_losing_every_star_stops_science():
 def test_flight_program_cannot_reach_the_truth():
     """It may share constants and packet layouts, nothing that knows the answer."""
     allowed = {"argparse", "enum", "flight", "link", "numpy", "optics", "params", "socket"}
-    hidden = ("SUN_ARM", "TRACKER_OFFSET", "TRACKER_NOISE")
+    hidden = ("TRACKER_OFFSET", "TRACKER_NOISE")
     for file in Path(__file__).parent.parent.glob("flight/[!.]*.py"):
         text = file.read_text()
         found = set(re.findall(r"^(?:from|import) (\w+)", text, re.MULTILINE))

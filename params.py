@@ -27,11 +27,12 @@ WHEEL_TORQUE_MAX = 0.2
 # flight, 0.1 against 0.3 and 0.04 against 0.06 arcsec.
 MOTOR_NOISE = 5e-4
 
-# How far the direction the wheels cannot push is tilted from X towards Y.
-# Roll settles after a thruster pulse with time constant JX / (TILT * Hz).
-# evidence/fit_roll.py measures it from the first two days of campaign 5 [F].
-TILT = 1.143
-AXIS_Z = np.sqrt(2 / 3)  # Z part of each wheel axis, primer [A]
+# Spin axis of wheel 1, Ball's value quoted in Kinzbrunner 2015 [S]. Wheel 3 has the
+# opposite Z. The direction neither can push is tilted from X towards Y by TILT, which
+# is 50 degrees, and roll settles with time constant JX / (TILT * Hz).
+WHEEL_AXIS = np.array([0.574, 0.485, 0.660])
+TILT = WHEEL_AXIS[0] / WHEEL_AXIS[1]
+AXIS_Z = WHEEL_AXIS[2]
 
 
 def wheel_axes(tilt=TILT):
@@ -43,7 +44,6 @@ def wheel_axes(tilt=TILT):
 AU = 1.495978707e11
 SOLAR_FLUX = 1361.0  # W/m^2 at 1 AU, primer
 LIGHT_SPEED = 299792458.0
-SUN_RANGE_AU = {5: 1.023909, 18: 1.019406}  # JPL Horizons, epochs in SOURCES.md
 
 
 def solar_pressure(range_au):
@@ -59,12 +59,6 @@ WINDOW_SPACING = 12 * LONG_CADENCE
 PIXEL = 3.98  # arcsec per science pixel, K2 Handbook fig. 5 [S]
 SPOT_WIDTH = 0.64  # pixels, sigma of a science star, evidence/light.py [F]
 EDGE_RADIUS = np.radians(8.0)  # edge star used in KSCI-19150 fig. 3 [S]
-
-# Sunlight torque as pressure times an area-arm product, m^3. Fitted on the
-# first two days of campaign 5 [F]. The X value stands for everything that
-# drives roll, since X and Y torques cannot be told apart in the data.
-_P5 = solar_pressure(SUN_RANGE_AU[5])
-SUN_ARM = np.array([-5.597e-08 / _P5, 0.0, -5.657e-05 / _P5])
 
 # Guide clock from the raw science headers [S]. One science frame is 58 guide
 # periods of light and 5 of readout, 270 frames make a long cadence, and
@@ -92,14 +86,15 @@ TRACKER_EVERY = 5  # guide periods, about 2 Hz as the primer suggests
 # 2.1.2]. Valve delay and off time are the primer's test values [A].
 JET_MIN_MS, JET_MAX_MS, VALVE_DELAY_MS = 20.0, 100.0, 3.0
 JET_REST_TICKS = 3
-# Roll torque of a pair. The primer's 1.9 N m moves this model 280 to 430
-# arcsec in 20 ms, but flight corrections are 20 to 35. 0.05 N m puts those
-# corrections between 35 and 95 ms [F].
-ROLL_JET = 0.05
-# Momentum pair, with the primer's leak into roll [A]
-SPIN_JET = np.array([0.1, 0.0, 1.9])
+# Torque of the pairs, from the jet places in thrusters.py. The jets point almost at
+# the telescope axis, so a roll pair gives very little. The real pairs cannot be told
+# apart that finely, so all are given the mean size and the side torques are left out.
+ROLL_JET = 0.035
+# Two jets on one side, about Z. The leak into roll is what one degree of error in
+# their direction gives [A].
+SPIN_JET = np.array([0.034, 0.0, 1.24])
 JETS = np.array([[ROLL_JET, 0, 0], [-ROLL_JET, 0, 0], SPIN_JET, -SPIN_JET])
 JET_GRAMS_PER_MS = 1000 * 2 * 1.0 / (215 * 9.80665) / 1000  # Isp 215 s, primer [A]
 
 # Z momentum before and after the campaign 5 wheel resets [F]
-BIAS_LOW, BIAS_FULL = 15.6, 25.1
+BIAS_LOW, BIAS_FULL = 12.6, 20.3

@@ -18,11 +18,6 @@ CAMPAIGN_5 = (57139.0, 57213.9)
 HALF = 57176.0  # the fit stops here
 SETTLE, REFILL = 1200.0, 2.0  # s to skip after a chance to fire, N m s
 
-# Spin axes of wheels 1 and 3, one per column, SOURCES.md. The plant still uses
-# the older assumed axes.
-AXES = np.array([[0.574, 0.574], [0.485, 0.485], [0.660, -0.660]])
-TILT = AXES[0, 0] / AXES[1, 0]
-
 
 @dataclass
 class Stretch:
@@ -57,7 +52,7 @@ def stretches():
     e = e[np.isfinite(e["mx"])]
     t, tw = ((r["mjd"] - CAMPAIGN_5[0]) * 86400 for r in (e, w))
     roll = -e["mx"]  # reported with the opposite sign
-    stored = p.ROTOR_INERTIA * p.RPM * AXES[2, 0] * (w["rw1"] - w["rw3"])
+    stored = p.ROTOR_INERTIA * p.RPM * p.AXIS_Z * (w["rw1"] - w["rw3"])
 
     new = np.flatnonzero(np.diff(e["lc"]) > 0) + 1
     # the corrections all share one place in a cycle of twelve long cadences
@@ -78,7 +73,7 @@ def stretches():
             Stretch(
                 CAMPAIGN_5[0] + (a + b) / 2 / 86400,
                 np.polyfit(tw[n], stored[n], 1)[0],
-                speed * TILT * stored[n].mean(),
+                speed * p.TILT * stored[n].mean(),
             )
         )
     return out

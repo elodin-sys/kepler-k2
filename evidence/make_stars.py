@@ -1,4 +1,4 @@
-"""Write stars.json, the star geometry that main.py needs without any download.
+"""Write stars.json and sun.json, the geometry that main.py needs without any download.
 
 Guide star directions, and for two science stars the pixels that were summed,
 the star's place among them and how far it moves per arcsec of pointing error.
@@ -14,6 +14,7 @@ from astropy.io import fits
 
 from evidence.records import DATA, WINDOW
 from evidence.roll_from_stars import BORESIGHT, sky_basis
+from evidence.sun_record import sun_vectors
 
 SCIENCE = {"centre": "211761571", "edge": "211414081"}
 
@@ -67,3 +68,9 @@ if __name__ == "__main__":
         for c in (5, 18)
     }
     Path("stars.json").write_text(json.dumps(book, indent=1) + "\n")
+
+    days, far, sun = sun_vectors()
+    near = (days > 57158) & (days < 57168)
+    path = {"mjd": days[near], "range_au": far[near], "sun": sun[near]}
+    path = {"5": {k: v.round(9).tolist() for k, v in path.items()}}
+    Path("sun.json").write_text(json.dumps(path, indent=1) + "\n")

@@ -15,8 +15,11 @@ Six and a half hours of campaign 5, with every pointing error drawn 1000 times t
 Yellow points at the Sun, blue along the two wheels that still work, and pink along the
 direction they cannot push. Sunlight slowly rolls the telescope (orange, the real Kepler is
 white) and the guide stars drift with it, until one thruster pulse at 5.9 hours turns it
-back. On the right is [what the telescope sees](#what-the-telescope-sees), seven minutes after
+back. On the right is [what the telescope sees](#what-the-telescope-sees), half a minute before
 that pulse.
+
+The simulated and the real roll curve are about 1 arcsec apart here and split right after this
+moment. That is not a bug: my flight program fires at 5.9 hours, the real Kepler fired at 8.9.
 
 ## Run it
 
@@ -77,8 +80,8 @@ fields of campaigns 5 and 18, and the scale is Kepler's own, 3.98 arcsec per pix
 - **Whole field**, 16 degrees. The boxes are where the four guide stars belong.
 - **Boresight**, 6 pixels wide. The pink cross is where the middle of the field should be, the
   ring is where it is.
-- **Guide star 1**, 6 pixels wide. The same for a star 6.7 degrees out, with its place at each of
-  the last six full hours in blue. Roll moves this one and leaves the boresight alone.
+- **Guide star 1**, 3.2 pixels wide. The same for a star 6.7 degrees out. The blue dots are its
+  places at the last full hours, up to six. Roll moves this one and leaves the boresight alone.
 
 The green circle is 1.4 pixels. Real K2 kept the edge of the field within that for 95 % of a
 campaign (Van Cleve et al. 2016). That is how well it did, not a requirement it had to meet. The

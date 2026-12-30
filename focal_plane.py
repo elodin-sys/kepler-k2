@@ -102,7 +102,7 @@ class View:
 GUIDE = optics.STARS[0]  # module 1, the one that Tycho-2 confirms to 0.1 arcsec
 WHOLE = View("field", BORESIGHT, 2 * FOCAL_PIXELS * np.tan(np.radians(FIELD / 2)))
 MIDDLE = View("middle", BORESIGHT, 6)
-EDGE = View("edge", GUIDE, 6)
+EDGE = View("edge", GUIDE, 3.2)  # closer, the star drifts only 0.3 pixels between firings
 
 _book = json.loads((Path(__file__).parent / "field.json").read_text())[optics.CAMPAIGN]
 STARS = np.array(_book)[:, :3]

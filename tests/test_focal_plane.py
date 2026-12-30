@@ -101,10 +101,10 @@ def test_whole_field_fits_in_its_picture():
 
 
 def test_zoomed_view_shows_roll_at_the_real_scale():
-    """6 pixels are 600 image pixels. The guide star is 6.72 degrees out, so 10 arcsec of
-    roll moves it 10 / 3.98 * sin(6.72 deg) = 0.294 pixels, or 29.4 image pixels."""
+    """3.2 pixels are 600 image pixels. The guide star is 6.72 degrees out, so 10 arcsec of
+    roll moves it 10 / 3.98 * sin(6.72 deg) = 0.294 pixels, or 55.1 image pixels."""
     moved = EDGE.image(GUIDE, turned(0, 10.0)) - EDGE.image(GUIDE, STILL)
-    assert np.hypot(*moved) == pytest.approx(29.4, abs=0.1)
+    assert np.hypot(*moved) == pytest.approx(55.1, abs=0.1)
 
 
 def test_boresight_error_in_pixels_for_a_known_attitude_error():

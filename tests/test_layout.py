@@ -21,9 +21,12 @@ def test_layout_without_overlays_still_has_every_camera(monkeypatch):
 def test_layout_with_overlays():
     text = flight_layout(True).emit_kdl()
     assert text.count("overlay_ellipse") == 2
-    # the middle and four guide stars, the trail, then two for each zoomed picture
-    assert text.count("overlay_marker") == 5 + TRAIL + 4
+    # the middle and four guide stars, the trail, then a cross and two rings for each zoomed picture
+    assert text.count("overlay_marker") == 5 + TRAIL + 6
     assert text.count("telemetry_panel") == 1
+    # the red rings, shown only outside the circle, for the boresight and the guide star
+    for number in (1, 2):
+        assert text.count(f"kepler.offset[{number}] - {TOLERANCE}") == 1
 
 
 @pytest.mark.skipif(not schematic.OVERLAYS, reason="Elodin 0.23.0 has no overlays")

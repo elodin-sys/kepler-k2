@@ -36,8 +36,8 @@ STARTS = {WHOLE.name: 0.5 * FIELD_STARS, MIDDLE.name: 0.5 * ZOOM_STAR, EDGE.name
 # Markers over camera pictures and the table of numbers came after Elodin 0.23.0
 OVERLAYS = hasattr(ui, "overlay_marker")
 TRAIL = 6  # places of the guide star to show, one an hour
-CIRCLE = f"circle {TOLERANCE} pixels" if OVERLAYS else "6 pixels wide"
 GOOD, BAD = ui.color(110, 220, 110), ui.color(255, 60, 60)
+DOTS = ui.color(40, 110, 255)  # seen on the white star and on black
 
 
 def replay_layout():
@@ -101,6 +101,12 @@ def sky():
     return [*shown, star(GUIDE, ZOOM_STAR, blur)]
 
 
+def titled(name, view):
+    return f"{name}, " + (
+        f"circle {TOLERANCE} pixels" if OVERLAYS else f"{view.across} pixels wide"
+    )
+
+
 def camera(view, name, marks, **more):
     if OVERLAYS:
         more |= {"width": view.side, "height": view.side, "overlays": marks()}
@@ -121,8 +127,13 @@ def target(view, place, number):
             radius=9.0,
             line_width=2.5,
             color=MODEL,
-            highlight_eql=f"kepler.offset[{number}] - {TOLERANCE}",
-            highlight_color=BAD,
+        ),
+        ui.overlay_marker(
+            f"kepler.{place}",
+            active=f"kepler.offset[{number}] - {TOLERANCE}",  # drawn while this is above zero
+            radius=9.0,
+            line_width=2.5,
+            color=BAD,
         ),
     ]
 
@@ -132,8 +143,8 @@ def trail():
         ui.overlay_marker(
             f"(kepler.guide_trail[{2 * i}], kepler.guide_trail[{2 * i + 1}])",
             shape="circle",
-            radius=4.0 - 0.4 * i,
-            color=WHEEL,
+            radius=5.5,
+            color=DOTS,
         )
         for i in range(TRAIL)
     ]
@@ -165,11 +176,11 @@ def numbers():
         ui.telemetry_section(
             "STAR SHIFT",
             row("Guide star 1", "offset[2]", "px", 3),
-            row("8 deg from the middle", "offset[3]", "px", 3),
+            row("8 deg out", "offset[3]", "px", 3),
         ),
         ui.telemetry_section("THRUSTERS", row("Last firing", "since_firing", "h ago")),
-        name="Pointing in numbers",
-        share=0.35,
+        name="Pointing",
+        share=0.3,
     )
 
 
@@ -207,11 +218,11 @@ def flight_layout(with_record):
     )
     guides = graph(
         "kepler.guide_offset",
-        "Four guide stars, offset in pixels",
+        "Four guide stars, pixels",
         -0.8,
         1.7,
         colors=STARS_COLORS + STARS_COLORS,
-        **({} if OVERLAYS else {"share": 0.4}),
+        share=0.36,
     )
     return ui.schematic(
         ui.hsplit(
@@ -219,21 +230,24 @@ def flight_layout(with_record):
             ui.vsplit(
                 ui.hsplit(
                     camera(WHOLE, "Kepler focal plane, whole field, 16 deg", field_marks),
-                    ui.vsplit(
-                        camera(
-                            MIDDLE,
-                            f"Boresight, {CIRCLE}",
-                            lambda: target(MIDDLE, "middle_pixel", 1),
-                        ),
-                        camera(
-                            EDGE,
-                            f"Guide star 1, {CIRCLE}",
-                            lambda: trail() + target(EDGE, "guide_pixel", 2),
-                        ),
-                        share=0.6,
+                    camera(
+                        EDGE,
+                        titled("Guide star 1", EDGE),
+                        lambda: trail() + target(EDGE, "guide_pixel", 2),
                     ),
+                    share=0.58,
                 ),
-                ui.hsplit(numbers(), guides, share=0.4) if OVERLAYS else guides,
+                ui.hsplit(
+                    *([numbers()] if OVERLAYS else []),
+                    camera(
+                        MIDDLE,
+                        titled("Boresight", MIDDLE),
+                        lambda: target(MIDDLE, "middle_pixel", 1),
+                        share=0.34,
+                    ),
+                    guides,
+                    share=0.42,
+                ),
                 share=0.5,
             ),
         ),

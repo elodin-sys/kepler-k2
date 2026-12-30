@@ -23,6 +23,10 @@ PIXEL_SIZE = 0.027  # mm, Kepler Instrument Handbook table 7 [S]
 FOCAL_PIXELS = FOCAL_LENGTH / PIXEL_SIZE
 FIELD = 16.1  # degrees across, Kepler Instrument Handbook table 3 [S]
 
+# How far K2 let stars at the edge wander from their places for 95 % of a campaign, Van Cleve
+# et al. 2016, PASP 128, 075002. It describes what was achieved, it was not a requirement.
+TOLERANCE = 1.4  # science pixels
+
 BORESIGHT = np.array([1.0, 0.0, 0.0])
 STRAIGHT = np.eye(3)
 
@@ -44,6 +48,11 @@ def edge_shift(error, xp=np):
     """Largest shift in pixels, 8 degrees out, for a pointing error in arcsec."""
     roll = xp.abs(error[0]) * np.sin(p.EDGE_RADIUS)
     return (roll + xp.hypot(error[1], error[2])) / p.PIXEL
+
+
+def pushed(trail, now, xp=np):
+    """The trail with a new position in front and the oldest one gone."""
+    return xp.concatenate([now, trail[:-2]])
 
 
 @dataclass
@@ -80,6 +89,10 @@ class View:
     def zoom(self):
         """Image pixels per science pixel."""
         return self.side / self.across
+
+    def distance(self, place, xp=np):
+        """Science pixels from the middle of the picture."""
+        return xp.hypot(*(place - self.side / 2)) / self.zoom
 
     def image(self, star, q, xp=np):
         """Where a star shows up in the picture, in image pixels from the top left."""

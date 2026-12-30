@@ -10,7 +10,7 @@ from elodin import ui
 
 import optics
 import params as p
-from focal_plane import EDGE, GUIDE, MAGNITUDES, MIDDLE, STARS, WHOLE
+from focal_plane import EDGE, GUIDE, MAGNITUDES, MIDDLE, STARS, TOLERANCE, WHOLE
 from model import kepler
 
 FLIGHT = ui.color(235, 235, 235)
@@ -31,6 +31,13 @@ STARS_COLORS = [
 # behind the others, and each camera only sees what is further away than its STARTS.
 FIELD_STARS, ZOOM_STAR = 1e4, 1e5
 STARTS = {WHOLE.name: 0.5 * FIELD_STARS, MIDDLE.name: 0.5 * ZOOM_STAR, EDGE.name: 0.5 * ZOOM_STAR}
+
+
+# Markers over camera pictures and the table of numbers came after Elodin 0.23.0
+OVERLAYS = hasattr(ui, "overlay_marker")
+TRAIL = 6  # places of the guide star to show, one an hour
+CIRCLE = f"circle {TOLERANCE} pixels" if OVERLAYS else "6 pixels wide"
+GOOD, BAD = ui.color(110, 220, 110), ui.color(255, 60, 60)
 
 
 def replay_layout():
@@ -94,6 +101,78 @@ def sky():
     return [*shown, star(GUIDE, ZOOM_STAR, blur)]
 
 
+def camera(view, name, marks, **more):
+    if OVERLAYS:
+        more |= {"width": view.side, "height": view.side, "overlays": marks()}
+    return ui.video_stream(f"kepler.{view.name}", name=name, **more)
+
+
+def target(view, place, number):
+    """A cross where the star belongs, a circle for the tolerance and a ring where the star
+    is. The ring turns red outside the circle."""
+    middle = f"({view.side / 2}, {view.side / 2})"
+    # the editor draws an ellipse for 70 percent of a normal distribution
+    spread = (TOLERANCE * view.zoom) ** 2 / (-2 * np.log(1 - 0.7))
+    return [
+        ui.overlay_ellipse(middle, f"({spread:.3f}, 0.0, {spread:.3f})", color=GOOD),
+        ui.overlay_marker(middle, shape="plus", radius=14.0, color=WEAK),
+        ui.overlay_marker(
+            f"kepler.{place}",
+            radius=9.0,
+            line_width=2.5,
+            color=MODEL,
+            highlight_eql=f"kepler.offset[{number}] - {TOLERANCE}",
+            highlight_color=BAD,
+        ),
+    ]
+
+
+def trail():
+    return [
+        ui.overlay_marker(
+            f"(kepler.guide_trail[{2 * i}], kepler.guide_trail[{2 * i + 1}])",
+            shape="circle",
+            radius=4.0 - 0.4 * i,
+            color=WHEEL,
+        )
+        for i in range(TRAIL)
+    ]
+
+
+def field_marks():
+    """Boxes where the four guide stars belong and a cross in the middle of the field."""
+    places = WHOLE.image(optics.STARS, np.array([0.0, 0.0, 0.0, 1.0]))
+    boxes = [
+        ui.overlay_marker(f"({u:.2f}, {v:.2f})", shape="box", radius=9.0, color=MODEL, label=name)
+        for (u, v), name in zip(places, ("guide 1", "guide 5", "guide 21", "guide 25"), strict=True)
+    ]
+    middle = f"({WHOLE.side / 2}, {WHOLE.side / 2})"
+    return [ui.overlay_marker(middle, shape="plus", radius=10.0, color=FLIGHT), *boxes]
+
+
+def numbers():
+    def row(label, signal, unit, precision=2, **more):
+        return ui.telemetry_field(label, f"kepler.{signal}", unit=unit, precision=precision, **more)
+
+    return ui.telemetry_panel(
+        ui.telemetry_section(
+            "POINTING ERROR",
+            row("Boresight", "offset[0]", "arcsec", 3),
+            row("Boresight", "offset[1]", "px", 3),
+            row("Roll", "pointing_error[0]", "arcsec", signed=True),
+            row("Roll", "pointing_error[0]", "deg", 5, scale=1 / 3600, signed=True),
+        ),
+        ui.telemetry_section(
+            "STAR SHIFT",
+            row("Guide star 1", "offset[2]", "px", 3),
+            row("8 deg from the middle", "offset[3]", "px", 3),
+        ),
+        ui.telemetry_section("THRUSTERS", row("Last firing", "since_firing", "h ago")),
+        name="Pointing in numbers",
+        share=0.35,
+    )
+
+
 def flight_layout(with_record):
     def graph(signals, name, low, high, **more):
         return ui.graph(signals, name=name, auto_y_range=False, y_min=low, y_max=high, **more)
@@ -132,21 +211,29 @@ def flight_layout(with_record):
         -0.8,
         1.7,
         colors=STARS_COLORS + STARS_COLORS,
-        share=0.4,
+        **({} if OVERLAYS else {"share": 0.4}),
     )
     return ui.schematic(
         ui.hsplit(
             ui.vsplit(view, graphs, share=0.5),
             ui.vsplit(
                 ui.hsplit(
-                    ui.video_stream("kepler.field", name="Kepler focal plane, whole field, 16 deg"),
+                    camera(WHOLE, "Kepler focal plane, whole field, 16 deg", field_marks),
                     ui.vsplit(
-                        ui.video_stream("kepler.middle", name="Boresight, 6 pixels wide"),
-                        ui.video_stream("kepler.edge", name="Edge guide star, 6 pixels"),
+                        camera(
+                            MIDDLE,
+                            f"Boresight, {CIRCLE}",
+                            lambda: target(MIDDLE, "middle_pixel", 1),
+                        ),
+                        camera(
+                            EDGE,
+                            f"Guide star 1, {CIRCLE}",
+                            lambda: trail() + target(EDGE, "guide_pixel", 2),
+                        ),
                         share=0.6,
                     ),
                 ),
-                guides,
+                ui.hsplit(numbers(), guides, share=0.4) if OVERLAYS else guides,
                 share=0.5,
             ),
         ),

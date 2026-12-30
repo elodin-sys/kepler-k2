@@ -17,6 +17,7 @@ from focal_plane import (
     WHOLE,
     edge_shift,
     project,
+    pushed,
 )
 from score import edge_motion
 
@@ -104,3 +105,22 @@ def test_zoomed_view_shows_roll_at_the_real_scale():
     roll moves it 10 / 3.98 * sin(6.72 deg) = 0.294 pixels, or 29.4 image pixels."""
     moved = EDGE.image(GUIDE, turned(0, 10.0)) - EDGE.image(GUIDE, STILL)
     assert np.hypot(*moved) == pytest.approx(29.4, abs=0.1)
+
+
+def test_boresight_error_in_pixels_for_a_known_attitude_error():
+    """3 arcsec about Y and 4 about Z are 5 arcsec together, 5 / 3.98 = 1.256 pixels."""
+    q = np.array([0.0, 3.0, 4.0, 0.0]) / p.ARCSEC / 2
+    q[3] = np.sqrt(1 - q @ q)
+    place = MIDDLE.image(BORESIGHT, q)
+    assert MIDDLE.distance(place) == pytest.approx(1.256, abs=1e-3)
+    # Z moves it to the right, Y up, 100 image pixels for each science pixel
+    assert place == pytest.approx([300 + 100.5, 300 - 75.4], abs=0.1)
+
+
+def test_trail_keeps_the_last_places_newest_first():
+    trail = np.full(6, np.nan)
+    for hour in range(1, 6):
+        trail = pushed(trail, np.array([hour, -hour]))
+        known = trail[np.isfinite(trail)].reshape(-1, 2)[:, 0]
+        assert known.tolist() == list(range(hour, 0, -1))[:3]
+    assert trail.tolist() == [5, -5, 4, -4, 3, -3]

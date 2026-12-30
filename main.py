@@ -27,7 +27,7 @@ from campaigns import CAMPAIGNS
 from detectors import Detectors, StarFault
 from link import COMMAND_PORT, SENSOR_PORT, Command, Sensors
 from optics import CAMPAIGN
-from schematic import STARTS, ZOOM_STAR, flight_layout
+from schematic import OVERLAYS, STARTS, TRAIL, ZOOM_STAR, flight_layout
 from starlight import ScienceStar
 
 
@@ -103,7 +103,6 @@ def draw_vehicle(number):
 
 VEHICLE = draw_vehicle(int(os.environ.get("K2_DRAW", "0")))
 
-TRAIL = 6
 TRAIL_NAMES = [f"{axis}{i}" for i in range(TRAIL) for axis in "uv"]
 
 FlightState = plant.component(
@@ -126,8 +125,9 @@ MiddlePixel = plant.component("middle_pixel", (2,), "u,v")
 GuidePixel = plant.component("guide_pixel", (2,), "u,v")
 # The guide star now and at the last full hours, newest first
 GuideTrail = plant.component("guide_trail", (2 * TRAIL,), ",".join(TRAIL_NAMES))
-# Distance of the field's middle from where it should be, and the worst shift at the edge
-Offset = plant.component("offset", (3,), "arcsec,pixels,edge_pixels")
+# How far the middle of the field, the guide star and the worst place 8 degrees out are from
+# where they should be. The first is also given in arcsec.
+Offset = plant.component("offset", (4,), "arcsec,pixels,guide_pixels,edge_pixels")
 SinceFiring = plant.component("since_firing", ())  # hours
 # not world_pos, or the integrator would try to move it
 Pose = plant.component("pose", (7,), "q0,q1,q2,q3,x,y,z")
@@ -246,12 +246,16 @@ def for_the_graphs(
 @el.map
 def focal(pos: el.WorldPos, error: plant.PointingError) -> tuple[MiddlePixel, GuidePixel, Offset]:
     q = pos.angular().vector()
-    off = jnp.hypot(error[1], error[2])
-    return (
-        focal_plane.MIDDLE.image(focal_plane.BORESIGHT, q, jnp),
-        focal_plane.EDGE.image(focal_plane.GUIDE, q, jnp),
-        jnp.array([off, off / p.PIXEL, focal_plane.edge_shift(error, jnp)]),
-    )
+    middle, edge = focal_plane.MIDDLE, focal_plane.EDGE
+    centre = middle.image(focal_plane.BORESIGHT, q, jnp)
+    guide = edge.image(focal_plane.GUIDE, q, jnp)
+    offset = [
+        jnp.hypot(error[1], error[2]),
+        middle.distance(centre, jnp),
+        edge.distance(guide, jnp),
+        focal_plane.edge_shift(error, jnp),
+    ]
+    return centre, guide, jnp.array(offset)
 
 
 @el.system
@@ -263,7 +267,7 @@ def memory(
     full = tick[0] % hour == 0
 
     def one(now, asked, trail, since):
-        moved = jnp.concatenate([now, trail[:-2]])
+        moved = focal_plane.pushed(trail, now, jnp)
         fired = (asked >= p.JET_MIN_MS).any()
         return jnp.where(full, moved, trail), jnp.where(fired, 0.0, since + DT / 3600)
 
@@ -381,7 +385,7 @@ def main():
                 jnp.zeros(2),
                 jnp.zeros(2),
                 jnp.full(2 * TRAIL, jnp.nan),
-                jnp.zeros(3),
+                jnp.zeros(4),
                 jnp.array(jnp.nan),
             )
         ],
@@ -407,6 +411,8 @@ def main():
             name="flight",
         )
     world.schematic(flight_layout(bridge.record is not None), "kepler.kdl")
+    if not OVERLAYS:
+        print("This Elodin draws no markers over camera pictures, see README.md")
     if len(sys.argv) > 1 and sys.argv[1] in ("run", "editor"):
         world.recipe(
             el.s10.PyRecipe.process(

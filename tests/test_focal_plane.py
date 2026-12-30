@@ -5,7 +5,19 @@ import pytest
 
 import optics
 import params as p
-from focal_plane import BORESIGHT, FOCAL_LENGTH, PIXEL_SIZE, edge_shift, project
+from focal_plane import (
+    BORESIGHT,
+    EDGE,
+    FIELD,
+    FOCAL_LENGTH,
+    GUIDE,
+    MIDDLE,
+    PIXEL_SIZE,
+    STARS,
+    WHOLE,
+    edge_shift,
+    project,
+)
 from score import edge_motion
 
 STILL = np.array([0.0, 0.0, 0.0, 1.0])
@@ -72,3 +84,23 @@ def test_agrees_with_the_guide_camera():
 def test_edge_shift_is_the_one_that_flights_are_scored_with():
     error = np.array([-12.0, 0.3, 0.4])
     assert edge_shift(error) == pytest.approx(edge_motion(error[None])[0])
+
+
+def test_each_view_has_its_target_in_the_middle_of_the_picture():
+    for view in (WHOLE, MIDDLE, EDGE):
+        assert view.axes[:, 0] == pytest.approx(view.target)
+        assert view.image(view.target, STILL) == pytest.approx([300, 300], abs=1e-6)
+
+
+def test_whole_field_fits_in_its_picture():
+    assert WHOLE.fov == pytest.approx(FIELD)
+    pixels = WHOLE.image(STARS, STILL)
+    assert pixels.min() > 0
+    assert pixels.max() < WHOLE.side
+
+
+def test_zoomed_view_shows_roll_at_the_real_scale():
+    """6 pixels are 600 image pixels. The guide star is 6.72 degrees out, so 10 arcsec of
+    roll moves it 10 / 3.98 * sin(6.72 deg) = 0.294 pixels, or 29.4 image pixels."""
+    moved = EDGE.image(GUIDE, turned(0, 10.0)) - EDGE.image(GUIDE, STILL)
+    assert np.hypot(*moved) == pytest.approx(29.4, abs=0.1)

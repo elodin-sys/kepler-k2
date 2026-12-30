@@ -19,6 +19,7 @@ import elodin as el
 import jax.numpy as jnp
 import numpy as np
 
+import focal_plane
 import params as p
 import plant
 import sunlight
@@ -26,7 +27,7 @@ from campaigns import CAMPAIGNS
 from detectors import Detectors, StarFault
 from link import COMMAND_PORT, SENSOR_PORT, Command, Sensors
 from optics import CAMPAIGN
-from schematic import flight_layout
+from schematic import STARTS, ZOOM_STAR, flight_layout
 from starlight import ScienceStar
 
 
@@ -102,6 +103,9 @@ def draw_vehicle(number):
 
 VEHICLE = draw_vehicle(int(os.environ.get("K2_DRAW", "0")))
 
+TRAIL = 6
+TRAIL_NAMES = [f"{axis}{i}" for i in range(TRAIL) for axis in "uv"]
+
 FlightState = plant.component(
     "fsw", (7,), "mode,science,roll,roll_sigma,roll_torque,stars_used,star_age"
 )
@@ -117,6 +121,14 @@ SunPush = plant.component("sun_push", (2,), "z,roll")
 TurnRate = plant.component("turn_rate", (3,), "x,y,z")  # arcsec/s
 # A pulse is one sample long and gets lost when the graph shows hours, so keep the last one
 LatestPulse = plant.component("latest_pulse", (4,), "roll_pos,roll_neg,spin_pos,spin_neg")  # ms
+# Where the middle of the field and one guide star are in the zoomed pictures, image pixels
+MiddlePixel = plant.component("middle_pixel", (2,), "u,v")
+GuidePixel = plant.component("guide_pixel", (2,), "u,v")
+# The guide star now and at the last full hours, newest first
+GuideTrail = plant.component("guide_trail", (2 * TRAIL,), ",".join(TRAIL_NAMES))
+# Distance of the field's middle from where it should be, and the worst shift at the edge
+Offset = plant.component("offset", (3,), "arcsec,pixels,edge_pixels")
+SinceFiring = plant.component("since_firing", ())  # hours
 # not world_pos, or the integrator would try to move it
 Pose = plant.component("pose", (7,), "q0,q1,q2,q3,x,y,z")
 
@@ -134,6 +146,11 @@ class Recorded(el.Archetype):
     sun_push: SunPush
     turn_rate: TurnRate
     latest_pulse: LatestPulse
+    middle_pixel: MiddlePixel
+    guide_pixel: GuidePixel
+    guide_trail: GuideTrail
+    offset: Offset
+    since_firing: SinceFiring
 
 
 @el.dataclass
@@ -226,6 +243,33 @@ def for_the_graphs(
     return push, rate * p.ARCSEC, jnp.where(asked > 0, asked, last)
 
 
+@el.map
+def focal(pos: el.WorldPos, error: plant.PointingError) -> tuple[MiddlePixel, GuidePixel, Offset]:
+    q = pos.angular().vector()
+    off = jnp.hypot(error[1], error[2])
+    return (
+        focal_plane.MIDDLE.image(focal_plane.BORESIGHT, q, jnp),
+        focal_plane.EDGE.image(focal_plane.GUIDE, q, jnp),
+        jnp.array([off, off / p.PIXEL, focal_plane.edge_shift(error, jnp)]),
+    )
+
+
+@el.system
+def memory(
+    tick: el.Query[el.SimulationTick],
+    q: el.Query[GuidePixel, plant.JetCmd, GuideTrail, SinceFiring],
+) -> el.Query[GuideTrail, SinceFiring]:
+    hour = round(3600 / DT)
+    full = tick[0] % hour == 0
+
+    def one(now, asked, trail, since):
+        moved = jnp.concatenate([now, trail[:-2]])
+        fired = (asked >= p.JET_MIN_MS).any()
+        return jnp.where(full, moved, trail), jnp.where(fired, 0.0, since + DT / 3600)
+
+    return q.map((GuideTrail, SinceFiring), one)
+
+
 class Bridge:
     """Swaps one packet pair with the flight program per guide frame."""
 
@@ -314,7 +358,7 @@ class Bridge:
 def main():
     total = round(HOURS * 3600 / p.GUIDE_PERIOD)
     world = el.World()
-    plant.spawn(
+    kepler = plant.spawn(
         world,
         np.array(SKY.wheels) * p.RPM,
         np.zeros(3),
@@ -334,9 +378,27 @@ def main():
                 jnp.zeros(2),
                 jnp.zeros(3),
                 jnp.zeros(4),
+                jnp.zeros(2),
+                jnp.zeros(2),
+                jnp.full(2 * TRAIL, jnp.nan),
+                jnp.zeros(3),
+                jnp.array(jnp.nan),
             )
         ],
     )
+    for view in (focal_plane.WHOLE, focal_plane.MIDDLE, focal_plane.EDGE):
+        pitch, yaw = view.turn
+        world.sensor_camera(
+            kepler,
+            view.name,
+            width=view.side,
+            height=view.side,
+            fov=view.fov,
+            near=STARTS[view.name],
+            far=2 * ZOOM_STAR,
+            rot_offset=[0.0, pitch, yaw],
+            render_local=True,
+        )
     world.spawn([Shown(jnp.array(magnified(np.zeros(3))))], name="show")
     bridge = Bridge(total - 1)
     if bridge.record:
@@ -368,6 +430,8 @@ def main():
         | plant.measure
         | rpm
         | for_the_graphs
+        | focal
+        | memory
     )
     world.run(
         system,

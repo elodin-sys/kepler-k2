@@ -8,14 +8,15 @@ import pytest
 import params as p
 import sunlight
 import thrusters
-from schematic import arrows, flight_layout, replay_layout
+from schematic import arrows, flight_layout, replay_layout, sky
 
 
 def test_layout_has_every_surface_jet_and_arrow():
     text = flight_layout(True).emit_kdl()
     drawn = [s for s in sunlight.SURFACES if "panel" in s[0] or "sunshade" in s[0]]
-    # six panels and shades, three boxes for the bus, one tube, eight jets
-    assert text.count("object_3d") == len(drawn) + 3 + 1 + len(thrusters.JETS)
+    # six panels and shades, three boxes for the bus, one tube, eight jets, then the sky
+    parts = len(drawn) + 3 + 1 + len(thrusters.JETS)
+    assert text.count("object_3d") == parts + len(sky())
     for *_, place in drawn:
         x, y, z = np.array(place) - [sunlight.FITTED.along, 0, 0]
         assert f"translate({x:.3f}, {y:.3f}, {z:.3f})" in text

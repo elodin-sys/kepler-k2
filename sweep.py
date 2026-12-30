@@ -23,6 +23,7 @@ CODE = (
     "plant",
     "detectors",
     "optics",
+    "focal_plane",
     "link",
     "schematic",
     "model",
@@ -62,7 +63,7 @@ image = (
 )
 for name in CODE:
     image = image.add_local_file(HERE / f"{name}.py", f"/k2/{name}.py")
-for name in ("stars.json", "sun.json"):
+for name in ("stars.json", "sun.json", "field.json"):
     image = image.add_local_file(HERE / name, f"/k2/{name}")
 for name in ("flight", "evidence"):  # code only, main.py runs without the flight data
     image = image.add_local_dir(HERE / name, f"/k2/{name}", ignore=["**/._*", "**/__pycache__"])

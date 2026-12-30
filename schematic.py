@@ -5,9 +5,12 @@ on the border, which always happens if the range is the same up and down or star
 zero. The ranges here are uneven on purpose.
 """
 
+import numpy as np
 from elodin import ui
 
+import optics
 import params as p
+from focal_plane import EDGE, GUIDE, MAGNITUDES, MIDDLE, STARS, WHOLE
 from model import kepler
 
 FLIGHT = ui.color(235, 235, 235)
@@ -19,7 +22,15 @@ XYZ = [ui.color(255, 100, 90), ui.color(110, 220, 110), ui.color(100, 150, 255)]
 # roll one way and the other, then the pair for the wheels both ways
 JETS = [MODEL, WEAK, WHEEL, FLIGHT]
 # the same colour for x and y of one guide star
-STARS = [ui.color(*c) for c in ((255, 150, 40), (90, 200, 255), (150, 230, 120), (220, 130, 255))]
+STARS_COLORS = [
+    ui.color(*c) for c in ((255, 150, 40), (90, 200, 255), (150, 230, 120), (220, 130, 255))
+]
+
+# Distances to the stars. They only have to be far beyond the spacecraft, which stands at the
+# origin with the cameras. The zoomed picture needs a much smaller star, so its own one is
+# behind the others, and each camera only sees what is further away than its STARTS.
+FIELD_STARS, ZOOM_STAR = 1e4, 1e5
+STARTS = {WHOLE.name: 0.5 * FIELD_STARS, MIDDLE.name: 0.5 * ZOOM_STAR, EDGE.name: 0.5 * ZOOM_STAR}
 
 
 def replay_layout():
@@ -66,6 +77,23 @@ def arrows():
     ]
 
 
+def star(direction, distance, radius):
+    """A ball with this angular radius, in radians."""
+    x, y, z = np.asarray(direction) * distance
+    mesh = ui.sphere(distance * np.tan(radius), color=ui.color(255, 250, 235), emissivity=1.0)
+    return ui.object_3d(f"(0, 0, 0, 1, {x:.6f}, {y:.6f}, {z:.6f})", mesh=mesh)
+
+
+def sky():
+    """Brighter stars are drawn larger. For the zoomed picture there is one guide star, as
+    wide as the blur of the telescope at half its height."""
+    field = np.vstack([STARS, optics.STARS])
+    size = np.interp(np.append(MAGNITUDES, p.GUIDE_KP), [4.0, 8.5], [0.14, 0.03])
+    blur = 1.1775 * p.SPOT_WIDTH * p.PIXEL / p.ARCSEC
+    shown = [star(s, FIELD_STARS, r) for s, r in zip(field, np.radians(size), strict=True)]
+    return [*shown, star(GUIDE, ZOOM_STAR, blur)]
+
+
 def flight_layout(with_record):
     def graph(signals, name, low, high, **more):
         return ui.graph(signals, name=name, auto_y_range=False, y_min=low, y_max=high, **more)
@@ -86,41 +114,43 @@ def flight_layout(with_record):
         active=True,
     )
     wheel_colors = [c for c in colors for _ in range(2)]
+    graphs = ui.tabs(
+        graph(roll, title, -30.0, 20.0, colors=colors),
+        graph(wheels, "Wheels, rpm", -5200.0, 6600.0, colors=wheel_colors),
+        graph("kepler.sun_push[0]", "Sun on Z, 1e-6 N m", -55.0, 0.0, colors=[SUN]),
+        graph("kepler.sun_push[1]", "Sun on roll, 1e-9 N m", -75.0, 0.0, colors=[WEAK]),
+        graph("kepler.turn_rate", "Body rates, arcsec/s", -0.3, 0.6, colors=XYZ),
+        graph("kepler.latest_pulse", "Latest thruster pulse, ms", 0.0, 110.0, colors=JETS),
+        graph("kepler.fuel_used", "Hydrazine, g", 0.0, 25.0),
+        graph("kepler.light_change", "Starlight, %", -6.0, 3.0),
+        graph("kepler.fsw[0], kepler.fsw[5]", "Mode and stars", 0.0, 7.0),
+        share=0.4,
+    )
+    guides = graph(
+        "kepler.guide_offset",
+        "Four guide stars, offset in pixels",
+        -0.8,
+        1.7,
+        colors=STARS_COLORS + STARS_COLORS,
+        share=0.4,
+    )
     return ui.schematic(
         ui.hsplit(
-            ui.vsplit(
-                view,
-                ui.tabs(
-                    graph(roll, title, -30.0, 20.0, colors=colors),
-                    graph(wheels, "Wheels, rpm", -5200.0, 6600.0, colors=wheel_colors),
-                    graph("kepler.fuel_used", "Hydrazine, g", 0.0, 25.0),
-                    graph("kepler.light_change", "Starlight, %", -6.0, 3.0),
-                    graph("kepler.fsw[0], kepler.fsw[5]", "Mode and stars", 0.0, 7.0),
-                    share=0.4,
-                ),
-                share=0.5,
-            ),
+            ui.vsplit(view, graphs, share=0.5),
             ui.vsplit(
                 ui.hsplit(
-                    graph("kepler.sun_push[0]", "Sun on Z, 1e-6 N m", -55.0, 0.0, colors=[SUN]),
-                    graph("kepler.sun_push[1]", "Sun on roll, 1e-9 N m", -75.0, 0.0, colors=[WEAK]),
-                ),
-                ui.hsplit(
-                    graph("kepler.turn_rate", "Body rates, arcsec/s", -0.3, 0.6, colors=XYZ),
-                    graph(
-                        "kepler.latest_pulse", "Latest thruster pulse, ms", 0.0, 110.0, colors=JETS
+                    ui.video_stream("kepler.field", name="Kepler focal plane, whole field, 16 deg"),
+                    ui.vsplit(
+                        ui.video_stream("kepler.middle", name="Boresight, 6 pixels wide"),
+                        ui.video_stream("kepler.edge", name="Edge guide star, 6 pixels"),
+                        share=0.6,
                     ),
                 ),
-                graph(
-                    "kepler.guide_offset",
-                    "Four guide stars, offset in pixels",
-                    -0.8,
-                    1.7,
-                    colors=STARS + STARS,
-                ),
+                guides,
                 share=0.5,
             ),
         ),
         *kepler("show.pose"),
+        *sky(),
         ui.window(title="Kepler K2", screen=0, rect=(0, 0, 100, 100)),
     )

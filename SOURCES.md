@@ -46,6 +46,15 @@ NASA says the model is "roughly at 1/33 scale" and that parts were thickened for
 printing, so sizes from it are good to a few percent at best. I said earlier that the
 wheel axes were never published. That was wrong.
 
+### Focal plane view
+
+| Value | Source |
+| --- | --- |
+| Focal length 1399.20 mm, field 16.1 degrees across | Kepler Instrument Handbook KSCI-19033, 3.1 and table 3 |
+| Science pixel 27 microns | Same handbook, table 7. With the focal length it gives 3.980 arcsec, the published plate scale |
+| Star places, proper motions and VT magnitudes | Tycho-2, Hog et al. 2000, A&A 355, L27, VizieR I/259. `field.json` keeps the 309 stars brighter than VT 8.5 |
+| One star brighter than magnitude 7 per 2.6 square degrees, for a test | van der Kruit, arXiv 2208.13496 |
+
 ## Fitted here
 
 From the first half of campaign 5 (`evidence/fit_sun.py`):

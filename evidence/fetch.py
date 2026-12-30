@@ -42,6 +42,14 @@ HORIZONS = (
     "&START_TIME=%27{}%27&STOP_TIME=%27{}%27&STEP_SIZE=%271d%27&VEC_TABLE=2&CSV_FORMAT=YES"
 )
 
+# Tycho-2 (VizieR I/259) brighter than VT 9, up to 8.5 degrees from the campaign 5 and 18
+# boresight. Harvard's mirror, since the main site in Strasbourg was down.
+TYCHO2 = (
+    "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/259/tyc2"
+    "&-c=130.16%2B16.83&-c.rd=8.5&VTmag=%3C9"
+    "&-out=TYC1,TYC2,TYC3,RAmdeg,DEmdeg,pmRA,pmDE,BTmag,VTmag&-out.max=5000"
+)
+
 ROLL_STARS = ("211414081", "211554132", "211761571", "212013868", "212032829")
 
 SHA256 = {
@@ -79,6 +87,7 @@ def manifest():
         name = f"ktwo-flc-c{c:02d}-xx.txt.tar.gz"
         files.append((name, f"{MAST}/missions/k2/fgs/flc/{name}", None))
     files += [
+        ("tycho2.tsv", TYCHO2, None),
         ("ktwo-anc-fgs.txt", f"{MAST}/missions/k2/fgs/flc/ktwo-anc-2019060091800.txt", None),
         (
             "c5_resat_anc-eng.fits.gz",

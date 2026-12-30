@@ -15,7 +15,8 @@ Six and a half hours of campaign 5, with every pointing error drawn 1000 times t
 Yellow points at the Sun, blue along the two wheels that still work, and pink along the
 direction they cannot push. Sunlight slowly rolls the telescope (orange, the real Kepler is
 white) and the guide stars drift with it, until one thruster pulse at 5.9 hours turns it
-back.
+back. On the right is [what the telescope sees](#what-the-telescope-sees), seven minutes after
+that pulse.
 
 ## Run it
 
@@ -48,6 +49,11 @@ ELODIN_DB_PATH=dbs/replay elodin run replay.py
 pytest
 ```
 
+The markers over the camera pictures and the table of numbers need an Elodin newer than 0.23.0,
+one that has [#1190](https://github.com/elodin-sys/elodin/pull/1190). I used the build of commit
+`ef5d75f`. On 0.23.0 everything else works, the pictures just have no markers, and `main.py`
+says so when it starts.
+
 On a Mac, keep `dbs/` off exFAT drives. The databases get very large there.
 
 ## How it works
@@ -61,6 +67,26 @@ Two wheels can hold two axes. The third lies halfway between the roll axis and t
 side, so roll creeps under sunlight. Every 5.9 hours the flight program predicts the
 roll at the next chance to fire and either corrects now or skips. When the wheels run
 low it refills them with the thrusters.
+
+## What the telescope sees
+
+The right half of the editor is Kepler's focal plane, drawn by three `sensor_camera`s that turn
+with the simulated spacecraft. The stars are the 309 brightest of the Tycho-2 catalogue in the
+fields of campaigns 5 and 18, and the scale is Kepler's own, 3.98 arcsec per pixel.
+
+- **Whole field**, 16 degrees. The boxes are where the four guide stars belong.
+- **Boresight**, 6 pixels wide. The pink cross is where the middle of the field should be, the
+  ring is where it is.
+- **Guide star 1**, 6 pixels wide. The same for a star 6.7 degrees out, with its place at each of
+  the last six full hours in blue. Roll moves this one and leaves the boresight alone.
+
+The green circle is 1.4 pixels. Real K2 kept the edge of the field within that for 95 % of a
+campaign (Van Cleve et al. 2016). That is how well it did, not a requirement it had to meet. The
+ring turns red outside it.
+
+The table gives the pointing error in arcsec and pixels, the roll, and the hours since the
+thrusters last fired. The markers come from `focal_plane.py`, the stars from the editor, so the
+two check each other.
 
 ## Results
 
@@ -132,6 +158,9 @@ change is 18 % too small. It does not explain the star at the centre.
   3D model. What I assumed and fitted is in [SOURCES.md](SOURCES.md).
 - Roll jitter is about 0.1 arcsec here and 0.3 in flight.
 - The guide camera gives star positions with noise, not pixel images.
+- The focal plane view is an ideal pinhole camera. It has no lens distortion, no gaps between the
+  detectors, no 13 degree turn of the detectors against the spacecraft and no shift of the stars
+  from the spacecraft's motion. A star's size shows its brightness, not its true image.
 - There is no gyro, since I found no noise figures for it.
 - Sunlight physics does not explain the roll torque. Heat from the spacecraft pushes too, and
   I left it out.

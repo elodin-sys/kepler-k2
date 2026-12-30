@@ -53,6 +53,7 @@ wheel axes were never published. That was wrong.
 | Focal length 1399.20 mm, field 16.1 degrees across | Kepler Instrument Handbook KSCI-19033, 3.1 and table 3 |
 | Science pixel 27 microns | Same handbook, table 7. With the focal length it gives 3.980 arcsec, the published plate scale |
 | Star places, proper motions and VT magnitudes | Tycho-2, Hog et al. 2000, A&A 355, L27, VizieR I/259. `field.json` keeps the 309 stars brighter than VT 8.5 |
+| Circle of 1.4 pixels | Van Cleve et al. 2016, PASP 128, 075002, section 1: the edge of the field stays within 1.4 pixels, 5.6 arcsec, for 95 % of a campaign. Achieved, not required |
 | One star brighter than magnitude 7 per 2.6 square degrees, for a test | van der Kruit, arXiv 2208.13496 |
 
 ## Fitted here
